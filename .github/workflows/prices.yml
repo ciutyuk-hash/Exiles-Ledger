@@ -1,0 +1,33 @@
+# Every hour: copy poe.ninja's PoE2 prices into the "prices" release, which the app reads.
+name: Price mirror
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["tools/mirror_prices.py", "poe2stasher/pricing.py", ".github/workflows/prices.yml"]
+permissions:
+  contents: write
+concurrency:
+  group: price-mirror
+  cancel-in-progress: false
+jobs:
+  mirror:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python tools/mirror_prices.py out
+      - name: Publish to the "prices" release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! gh release view prices >/dev/null 2>&1; then
+            gh release create prices --prerelease --target main --title "Price data (updated every hour)" \
+              --notes "Prices copied from poe.ninja every hour for the app to use. Not an app download - get the app from the latest release."
+          fi
+          gh release upload prices out/* --clobber

@@ -3,7 +3,8 @@
 Every release on the GitHub repo carries:
   update.json                   {"version": "2.1.0", "launcher": 1}
   poe2stasher-code.zip          just the app code (small) - used for most updates
-  PoE2Stasher-windows.zip       the whole app with PoE2Stasher.exe - used when the .exe itself changed
+  PriceLens-windows.zip         the whole app with PriceLens.exe - used when the .exe itself changed
+                                (older releases called it PoE2Stasher-windows.zip)
 
 Code updates are unpacked into "update_pending" and applied by the launcher on the next
 start. Full updates are unpacked next to the app and swapped in by a small script once the
@@ -26,7 +27,8 @@ from .version import LAUNCHER, VERSION
 CURRENT_LAUNCHER = LAUNCHER
 
 API = "https://api.github.com/repos/{repo}/releases/latest"
-UA = f"PoE2Stasher/{VERSION}"
+UA = f"PriceLens/{VERSION}"
+FULL_ZIPS = ("PriceLens-windows.zip", "PoE2Stasher-windows.zip")
 
 
 def parse_version(v: str) -> tuple[int, ...]:
@@ -122,9 +124,9 @@ def install_code(rel: Release, base_dir: str, progress=None) -> None:
 
 def install_full(rel: Release, base_dir: str, progress=None) -> str:
     """Download the full Windows build; returns the folder to copy over the app after it exits."""
-    url = rel.assets.get("PoE2Stasher-windows.zip")
+    url = next((rel.assets[n] for n in FULL_ZIPS if n in rel.assets), None)
     if not url:
-        raise RuntimeError("this release has no PoE2Stasher-windows.zip")
+        raise RuntimeError("this release has no Windows zip")
     stage = os.path.join(base_dir, "update_full")
     if os.path.exists(stage):
         shutil.rmtree(stage)
@@ -135,8 +137,10 @@ def install_full(rel: Release, base_dir: str, progress=None) -> str:
         _safe_extract(z, os.path.join(stage, "files"))
     os.remove(zpath)
     files = os.path.join(stage, "files")
-    inner = os.path.join(files, "PoE2Stasher")
-    return inner if os.path.isdir(inner) else files
+    entries = os.listdir(files)
+    if len(entries) == 1 and os.path.isdir(os.path.join(files, entries[0])):
+        return os.path.join(files, entries[0])      # the zip has one top folder
+    return files
 
 
 def restart(base_dir: str, full_src: str | None = None) -> None:

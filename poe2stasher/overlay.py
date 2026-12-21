@@ -456,7 +456,7 @@ class OverlayController:
     def set_enabled(self, on: bool, quiet: bool = False) -> None:
         if on and not (self.region and self.scale):
             self.on_var.set(False)
-            self.window.toast("Set up the stash area in PoE2 Stasher first", TOAST_WARN, None, 3)
+            self.window.toast("Set up the stash area in Price Lens first", TOAST_WARN, None, 3)
             self.scan_label.config(text="Set up the stash area first (button above).")
             self._say("Set up the stash area first (⚙ settings)", "warn")
             return
@@ -507,8 +507,8 @@ class OverlayController:
                     self._worker_step(sct, post, state)
                 except Exception:  # noqa: BLE001 - keep the overlay alive whatever happens
                     log.error("worker error:\n%s", traceback.format_exc())
-                    post(("ov_log", ("Overlay error - details in data\\stasher.log", "err")))
-                    post(("ov_status", "Overlay error - see data\\stasher.log"))
+                    post(("ov_log", ("Overlay error - details in data\\pricelens.log", "err")))
+                    post(("ov_status", "Overlay error - see data\\pricelens.log"))
                     time.sleep(2)
 
     @staticmethod
@@ -708,7 +708,7 @@ class OverlayController:
         tags = []
         for i, (ex, col) in enumerate(samples):
             tags.append((x + cell * (1 + i * 2), y + cell, cell, cell, fmt_tag(ex, rate), col))
-        tags.append((x + w // 2 - 80, y + h // 2, 160, 30, "PoE2 Stasher overlay test", "#ffcf4a"))
+        tags.append((x + w // 2 - 80, y + h // 2, 160, 30, "Price Lens overlay test", "#ffcf4a"))
         self.window.show(tags)
         log.info("sample tags shown")
         info = []

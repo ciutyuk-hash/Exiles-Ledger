@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import time
 import urllib.parse
 import urllib.request
@@ -16,7 +17,13 @@ from urllib.error import HTTPError
 from .parser import ParsedItem, lookup_keys, norm
 
 BASE = "https://poe.ninja/poe2/api/economy"
-USER_AGENT = "PoE2Stasher/2.0 (stash price overlay)"
+USER_AGENT = "PriceLens/2 (PoE2 stash price overlay; +https://github.com/ciutyuk-hash/poe2-stasher)"
+
+# Hourly copy of poe.ninja's prices, published by this project's GitHub Actions ("prices"
+# release), so poe.ninja gets one request an hour in total instead of one from every user.
+MIRROR_URL = "https://github.com/{repo}/releases/download/prices/{file}"
+MIRROR_MAX_AGE = 3 * 3600   # older than this and we ask poe.ninja directly
+MIRROR_CHECK_EVERY = 3600
 MAX_AGE_SECONDS = 60 * 60
 REQUEST_GAP_SECONDS = 0.4  # be polite to poe.ninja
 
@@ -51,6 +58,7 @@ class PriceBook:
         self.ex_per_div: float | None = None
         self.loaded_at: float | None = None
         self.warnings: list[str] = []
+        self.source = "poe.ninja"
 
     # ------------------------------------------------------------------ network
     def _cache_path(self, league: str, kind: str, typ: str) -> str:
@@ -110,7 +118,40 @@ class PriceBook:
             self._errors.append(f"{typ}: {e}")
             return None
 
+    # ------------------------------------------------------------------ mirror
+    @staticmethod
+    def _mirror_repo() -> str:
+        from . import version
+        return version.UPDATE_REPO
+
+    def _mirror_file(self, name: str, force: bool):
+        repo = self._mirror_repo()
+        if not repo:
+            return None
+        path = os.path.join(self.cache_dir, "mirror-" + name)
+        cached = None
+        if os.path.exists(path):
+            try:
+                with open(path, "r", encoding="utf-8") as f:
+                    cached = json.load(f)
+            except (OSError, ValueError):
+                cached = None
+        if cached and not force and time.time() - cached.get("fetched_at", 0) < MIRROR_CHECK_EVERY:
+            return cached["data"]
+        try:
+            req = urllib.request.Request(MIRROR_URL.format(repo=repo, file=name),
+                                         headers={"User-Agent": USER_AGENT})
+            with urllib.request.urlopen(req, timeout=25) as r:
+                data = json.loads(r.read().decode("utf-8"))
+        except (OSError, ValueError):
+            return cached["data"] if cached else None
+        self._write_cache(path, {"fetched_at": time.time(), "data": data})
+        return data
+
     def fetch_leagues(self) -> list[str]:
+        mirrored = self._mirror_file("leagues.json", force=False)
+        if isinstance(mirrored, list) and mirrored:
+            return [lg.get("id") or lg.get("name") for lg in mirrored if isinstance(lg, dict)]
         data = self._get_json(f"{BASE}/leagues", os.path.join(self.cache_dir, "leagues.json"), force=False)
         return [lg.get("id") or lg.get("name") for lg in (data or []) if isinstance(lg, dict)]
 
@@ -124,12 +165,23 @@ class PriceBook:
         q = urllib.parse.quote(league)
         total = len(EXCHANGE_TYPES) + len(STASH_TYPES)
         n = 0
+        bundle = self._mirror_file(f"prices-{league_slug(league)}.json", force)
+        if not (isinstance(bundle, dict) and time.time() - bundle.get("updated", 0) < MIRROR_MAX_AGE):
+            bundle = None
+        self.source = "price mirror" if bundle else "poe.ninja"
+
+        def get(kind: str, typ: str):
+            if bundle is not None:
+                return (bundle.get(kind) or {}).get(typ)
+            url = (f"{BASE}/exchange/current/overview?league={q}&type={typ}" if kind == "exchange"
+                   else f"{BASE}/stash/current/item/overview?league={q}&type={typ}")
+            return self._safe_get(url, self._cache_path(league, kind, typ), force, typ)
+
         for typ in EXCHANGE_TYPES:
             n += 1
             if progress:
                 progress(n, total, typ)
-            url = f"{BASE}/exchange/current/overview?league={q}&type={typ}"
-            data = self._safe_get(url, self._cache_path(league, "exchange", typ), force, typ)
+            data = get("exchange", typ)
             if not isinstance(data, dict):
                 continue
             self.counts[typ] = len(data.get("lines") or [])
@@ -140,8 +192,7 @@ class PriceBook:
             n += 1
             if progress:
                 progress(n, total, typ)
-            url = f"{BASE}/stash/current/item/overview?league={q}&type={typ}"
-            data = self._safe_get(url, self._cache_path(league, "stash", typ), force, typ)
+            data = get("stash", typ)
             if not isinstance(data, dict):
                 continue
             self.counts[typ] = len(data.get("lines") or [])
@@ -188,6 +239,31 @@ class PriceBook:
         if key in self.uniques:
             return pick_variant(self.uniques[key], False)
         return None
+
+
+def league_slug(league: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "-", league.lower()).strip("-") or "league"
+
+
+def slim_exchange(data: dict) -> dict:
+    """Only the fields the app uses (keeps the mirror small)."""
+    keep_item = ("id", "name", "image", "detailsId", "category")
+    def items(lst):
+        return [{k: i[k] for k in keep_item if k in i} for i in (lst or []) if isinstance(i, dict)]
+    core = data.get("core") or {}
+    return {
+        "core": {"primary": core.get("primary"), "secondary": core.get("secondary"),
+                 "rates": core.get("rates") or {}, "items": items(core.get("items"))},
+        "items": items(data.get("items")),
+        "lines": [{k: ln[k] for k in ("id", "name", "detailsId", "primaryValue", "volumePrimaryValue")
+                   if k in ln} for ln in (data.get("lines") or []) if isinstance(ln, dict)],
+    }
+
+
+def slim_stash(data: dict) -> dict:
+    keep = ("name", "baseType", "variant", "primaryValue", "listingCount", "corrupted", "icon")
+    return {"lines": [{k: ln[k] for k in keep if k in ln}
+                      for ln in (data.get("lines") or []) if isinstance(ln, dict)]}
 
 
 def pick_variant(variants: list[Price], corrupted: bool) -> Price:

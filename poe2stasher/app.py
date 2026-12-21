@@ -1,4 +1,4 @@
-"""PoE2 Stasher - price overlay for your Path of Exile 2 stash."""
+"""Price Lens - stash price overlay for Path of Exile 2."""
 from __future__ import annotations
 
 import base64
@@ -54,7 +54,7 @@ class App:
         self._last_msg = None
         self._last_count = 1
 
-        root.title("PoE2 Stasher")
+        root.title("Price Lens")
         root.configure(bg=BG)
         root.geometry(self.store.get_setting("geometry3") or "500x700")
         root.minsize(380, 300)
@@ -68,7 +68,7 @@ class App:
         winapi.dark_title_bar(root)
         root.protocol("WM_DELETE_WINDOW", self.on_close)
 
-        self.activity(f"PoE2 Stasher {VERSION} started")
+        self.activity(f"Price Lens {VERSION} started")
         if applied:
             self.activity(f"Updated to version {applied}")
         if apply_error:
@@ -121,8 +121,9 @@ class App:
         titles.pack(side="left", fill="x", expand=True)
         row = tk.Frame(titles, bg=PANEL)
         row.pack(anchor="w")
-        tk.Label(row, text="PoE2 Stasher", bg=PANEL, fg=FG, font=(UI, 13, "bold")).pack(side="left")
-        tk.Label(row, text=f"v{VERSION}", bg=PANEL, fg=MUTED, font=(UI, 9)).pack(side="left", padx=6, pady=(4, 0))
+        tk.Label(row, text="Price Lens", bg=PANEL, fg=FG, font=(UI, 13, "bold")).pack(side="left")
+        tk.Label(row, text=f"v{VERSION} · for Path of Exile 2", bg=PANEL, fg=MUTED,
+                 font=(UI, 9)).pack(side="left", padx=6, pady=(4, 0))
         self.status = tk.Label(titles, text="● Starting…", bg=PANEL, fg=YELLOW, font=(UI, 10), anchor="w")
         self.status.pack(anchor="w")
 
@@ -210,7 +211,7 @@ class App:
     def _build_settings(self) -> None:
         self.settings = tk.Toplevel(self.root)
         self.settings.withdraw()
-        self.settings.title("PoE2 Stasher - settings")
+        self.settings.title("Price Lens - settings")
         self.settings.configure(bg=PANEL)
         self.settings.protocol("WM_DELETE_WINDOW", self.settings.withdraw)
         if self._icon:
@@ -250,6 +251,13 @@ class App:
             self.activity("Overlay packages missing - start the app with run.bat", "err")
         else:
             self.overlay = OverlayController(self, ov, self.data_dir)
+        about = ttk.Frame(page)
+        about.pack(fill="x", pady=(10, 0))
+        ttk.Label(about, style="Sub.TLabel", wraplength=520, justify="left", text=(
+            f"Price Lens {VERSION} for Path of Exile 2 · github.com/{UPDATE_REPO or 'ciutyuk-hash/poe2-stasher'}\n"
+            "Prices and item pictures from poe.ninja. Price Lens isn't affiliated with or endorsed by "
+            "Grinding Gear Games in any way. It only looks at your screen and never touches the game.")
+                  ).pack(anchor="w")
         self.settings.update_idletasks()
         winapi.dark_title_bar(self.settings)
 
@@ -359,11 +367,12 @@ class App:
             self.price_status.config(text=self._price_status_text())
             for typ, n in self.prices.counts.items():
                 if n:
-                    self.activity(f"Fetched {n} prices for {pretty_type(typ)}")
+                    self.activity(f"Loaded {n} prices for {pretty_type(typ)}")
             for w in self.prices.warnings:
                 self.activity(w, "warn")
             rate = self.prices.ex_per_div
-            self.activity("Prices ready" + (f" · 1 div = {rate:,.1f} ex" if rate else ""))
+            self.activity("Prices ready" + (f" · 1 div = {rate:,.1f} ex" if rate else "")
+                          + f" (from {getattr(self.prices, 'source', 'poe.ninja')})")
             if self.overlay:
                 self.overlay.on_prices_loaded()
                 self.overlay.prices_ready()
@@ -399,7 +408,7 @@ class App:
                 post(("log", (f"Update {rel.version} available - downloading…", "info")))
                 if rel.needs_full:
                     if not updater.frozen():
-                        post(("log", (f"Version {rel.version} needs the new PoE2Stasher.exe - "
+                        post(("log", (f"Version {rel.version} needs the new PriceLens.exe - "
                                       f"download it from github.com/{UPDATE_REPO}/releases", "warn")))
                         post(("update_done", "New .exe available on GitHub"))
                         return
@@ -466,12 +475,12 @@ def make_icon_photo(size: int):
 def main(base_dir: str | None = None, launcher: int = 1, applied: str | None = None,
          apply_error: str | None = None) -> None:
     winapi.make_dpi_aware()
-    winapi.set_app_id("PoE2Stasher")
+    winapi.set_app_id("PriceLens")
     base = base_dir or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     data = os.path.join(base, "data")
     os.makedirs(data, exist_ok=True)
     updater.CURRENT_LAUNCHER = launcher
-    handler = logging.handlers.RotatingFileHandler(os.path.join(data, "stasher.log"),
+    handler = logging.handlers.RotatingFileHandler(os.path.join(data, "pricelens.log"),
                                                    maxBytes=1_000_000, backupCount=1, encoding="utf-8")
     handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(message)s"))
     log.addHandler(handler)

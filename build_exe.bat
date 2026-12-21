@@ -7,6 +7,6 @@ echo Installing build tools (one time)...
 %PY% build.py
 if errorlevel 1 (echo. & echo Build failed - see the messages above. & pause & exit /b 1)
 echo.
-echo PoE2Stasher.exe is in the dist\PoE2Stasher folder.
-start "" "dist\PoE2Stasher"
+echo PriceLens.exe is in the dist\PriceLens folder.
+start "" "dist\PriceLens"
 pause

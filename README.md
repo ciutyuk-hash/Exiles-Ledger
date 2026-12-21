@@ -1,6 +1,8 @@
 <p align="center"><img src="docs/chest.png" width="96" alt=""></p>
 
-<h1 align="center">PoE2 Stasher</h1>
+<h1 align="center">Price Lens</h1>
+
+<p align="center"><i>for Path of Exile 2</i></p>
 
 <p align="center"><b>See what everything in your Path of Exile 2 stash is worth, right on top of the game.</b></p>
 
@@ -10,12 +12,12 @@
 
 ---
 
-PoE2 Stasher is a small Windows app that puts a price tag on the items in your stash
+Price Lens is a small Windows app that puts a price tag on the items in your stash
 while you play. Open a stash tab, and each item it recognises gets its current
 [poe.ninja](https://poe.ninja/poe2/economy) price in its corner: in Exalted Orbs, or in
 Divine Orbs (gold) when it's worth a Divine or more.
 
-Path of Exile 2 has no stash API, so PoE2 Stasher works the way you do: it **looks at the
+Path of Exile 2 has no stash API, so Price Lens works the way you do: it **looks at the
 screen** and recognises items by their icons. It never touches the game itself: no
 clicking, no key presses, no reading the game's memory, no logging in to your account.
 
@@ -29,11 +31,14 @@ clicking, no key presses, no reading the game's memory, no logging in to your ac
   says *Checking prices…* and then *Prices ready*. Tabs you've already opened show their
   prices instantly.
 - **One hotkey.** Press **F7** in game to turn the overlay on or off.
-- **Always current.** Prices refresh from poe.ninja every hour.
+- **Always current.** Prices refresh every hour. They come from [poe.ninja](https://poe.ninja/poe2/economy),
+  copied hourly into this project's [price data](https://github.com/ciutyuk-hash/poe2-stasher/releases/tag/prices)
+  so poe.ninja gets one request an hour no matter how many people use the app.
 - **Updates itself.** New versions download and install automatically, and never while
   you're in the middle of playing.
-- **Light and private.** Everything runs on your PC. The app only talks to poe.ninja (prices
-  and item pictures) and GitHub (updates).
+- **Light and private.** Everything runs on your PC. No account, no login, nothing about you
+  is sent anywhere. The app only downloads prices and updates from this GitHub page and item
+  pictures from poe.ninja.
 
 | Main window | Settings |
 |---|---|
@@ -42,15 +47,15 @@ clicking, no key presses, no reading the game's memory, no logging in to your ac
 ## Install
 
 1. Go to the [latest release](https://github.com/ciutyuk-hash/poe2-stasher/releases/latest)
-   and download **`PoE2Stasher-windows.zip`**.
-2. Unzip it anywhere, for example `C:\Games\PoE2Stasher`.
-3. Double-click **`PoE2Stasher.exe`**.
+   and download **`PriceLens-windows.zip`**.
+2. Unzip it anywhere, for example `C:\Games\PriceLens`.
+3. Double-click **`PriceLens.exe`**.
 
 The first time, Windows may show *"Windows protected your PC"* because the app isn't
 signed. Click **More info → Run anyway**.
 
-On first start the app downloads prices and about 1,100 item pictures from poe.ninja. That
-takes a minute or two, and the activity log shows the progress.
+On first start the app downloads the prices and about 1,100 item pictures. That takes a
+minute or two, and the activity log shows the progress.
 
 ## Set up (once, about a minute)
 
@@ -60,7 +65,7 @@ The app needs to know where your stash is on the screen and how big the icons ar
    **Windowed Fullscreen** (or Windowed). The overlay can't draw over exclusive Fullscreen.
 2. **Open your stash** on a tab with several different items in it. The **Currency** tab
    works best.
-3. In PoE2 Stasher, click **⚙** (top right) → **Set up stash area…** → **OK**.
+3. In Price Lens, click **⚙** (top right) → **Set up stash area…** → **OK**.
 4. The app hides for 3 seconds: **switch back to the game**.
 5. A dark layer appears over the screen. **Drag a box around the stash slots** (just the
    item area, not the tab names above it).
@@ -104,11 +109,11 @@ whole stack. **Gold** tags are worth a Divine Orb or more. Items poe.ninja doesn
 | Some items have wrong prices | Raise **Match strictness** a little. |
 | Some items have no tag | poe.ninja may not price them, or lower **Match strictness** a little. |
 | F7 does nothing | Another program uses F7. Use the ⏻ button instead. |
-| Anything else | Send the file `data\stasher.log` with your report in [Issues](https://github.com/ciutyuk-hash/poe2-stasher/issues). |
+| Anything else | Send the file `data\pricelens.log` with your report in [Issues](https://github.com/ciutyuk-hash/poe2-stasher/issues). |
 
 ## Is it safe for my account?
 
-PoE2 Stasher only takes screenshots of the stash area and draws on top of the screen, like
+Price Lens only takes screenshots of the stash area and draws on top of the screen, like
 other overlays. It does **not** click, press keys, automate anything, read or change the
 game's memory or files, or connect to Grinding Gear Games' servers.
 
@@ -125,9 +130,13 @@ straight away.
 
 ```text
 run.bat          run from source (installs numpy, opencv, mss on first run)
-build_exe.bat    build PoE2Stasher.exe into dist\PoE2Stasher
+build_exe.bat    build PriceLens.exe into dist\PriceLens
 python -m unittest discover tests
 ```
+
+**Price data:** `.github/workflows/prices.yml` runs `tools/mirror_prices.py` every hour and
+uploads one small file per league to the `prices` release. If that copy is more than 3 hours
+old, the app asks poe.ninja directly instead.
 
 **Releasing:** bump `VERSION` in `poe2stasher/version.py` (and `LAUNCHER` if `main.py` or
 the libraries changed) and push to `main`. GitHub Actions builds the .exe and publishes the
@@ -135,7 +144,7 @@ release; every running copy picks it up.
 
 ## Credits
 
-Prices and item pictures come from [poe.ninja](https://poe.ninja).
+Prices and item pictures come from [poe.ninja](https://poe.ninja). Thank you!
 
-PoE2 Stasher isn't affiliated with or endorsed by Grinding Gear Games in any way.
+Price Lens isn't affiliated with or endorsed by Grinding Gear Games in any way.
 Path of Exile is a trademark of Grinding Gear Games.

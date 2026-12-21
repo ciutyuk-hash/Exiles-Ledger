@@ -1,5 +1,5 @@
 """Version info. Bump VERSION for every release."""
-VERSION = "2.1.0"
+VERSION = "2.2.0"
 
 # GitHub repo that releases are published to, e.g. "alexandru/poe2-stasher". Empty = no auto-update.
 UPDATE_REPO = "ciutyuk-hash/poe2-stasher"
