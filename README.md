@@ -1,47 +1,141 @@
-# PoE2 Stasher - stash price overlay
+<p align="center"><img src="docs/chest.png" width="96" alt=""></p>
 
-Shows the poe.ninja price of each item in your Path of Exile 2 stash, right on top of
-the game. PoE2 has no stash API, so the app recognises items on screen by their icons.
+<h1 align="center">PoE2 Stasher</h1>
 
-## Start it
-Double-click `PoE2Stasher.exe` (in the release zip, or build it yourself with
-`build_exe.bat`). To run from the source code instead, double-click `run.bat`. It needs Python 3.10 or newer from python.org. The first time,
-it installs three packages (numpy, opencv, mss) and downloads item icons from poe.ninja.
+<p align="center"><b>See what everything in your Path of Exile 2 stash is worth, right on top of the game.</b></p>
 
-## Set up (once)
-1. Play in Windowed Fullscreen (the overlay can't draw over exclusive Fullscreen).
-2. Open your stash, click "Set up stash area…", switch to the game and drag a box around
-   the stash slots. Redo this if you change resolution or UI scale.
+<p align="center">
+  <a href="https://github.com/ciutyuk-hash/poe2-stasher/releases/latest"><b>⬇ Download the latest version</b></a>
+</p>
+
+---
+
+PoE2 Stasher is a small Windows app that puts a price tag on the items in your stash
+while you play. Open a stash tab, and each item it recognises gets its current
+[poe.ninja](https://poe.ninja/poe2/economy) price in its corner: in Exalted Orbs, or in
+Divine Orbs (gold) when it's worth a Divine or more.
+
+Path of Exile 2 has no stash API, so PoE2 Stasher works the way you do: it **looks at the
+screen** and recognises items by their icons. It never touches the game itself: no
+clicking, no key presses, no reading the game's memory, no logging in to your account.
+
+![Price tags on an Abyss stash tab](docs/overlay-abyss.png)
+
+## Features
+
+- **Prices on your stash tabs.** Currency, fragments, essences, omens, abyssal bones, runes,
+  soul cores, idols, uncut gems, catalysts, liquid emotions and uniques.
+- **Fast tab switching.** Old prices disappear the moment you change tab, and a small notice
+  says *Checking prices…* and then *Prices ready*. Tabs you've already opened show their
+  prices instantly.
+- **One hotkey.** Press **F7** in game to turn the overlay on or off.
+- **Always current.** Prices refresh from poe.ninja every hour.
+- **Updates itself.** New versions download and install automatically, and never while
+  you're in the middle of playing.
+- **Light and private.** Everything runs on your PC. The app only talks to poe.ninja (prices
+  and item pictures) and GitHub (updates).
+
+| Main window | Settings |
+|---|---|
+| ![Main window with the activity log](docs/app-window.png) | ![Settings window](docs/settings.png) |
+
+## Install
+
+1. Go to the [latest release](https://github.com/ciutyuk-hash/poe2-stasher/releases/latest)
+   and download **`PoE2Stasher-windows.zip`**.
+2. Unzip it anywhere, for example `C:\Games\PoE2Stasher`.
+3. Double-click **`PoE2Stasher.exe`**.
+
+The first time, Windows may show *"Windows protected your PC"* because the app isn't
+signed. Click **More info → Run anyway**.
+
+On first start the app downloads prices and about 1,100 item pictures from poe.ninja. That
+takes a minute or two, and the activity log shows the progress.
+
+## Set up (once, about a minute)
+
+The app needs to know where your stash is on the screen and how big the icons are.
+
+1. **Use Windowed Fullscreen.** In PoE2 go to *Options → Graphics → Display Mode* and choose
+   **Windowed Fullscreen** (or Windowed). The overlay can't draw over exclusive Fullscreen.
+2. **Open your stash** on a tab with several different items in it. The **Currency** tab
+   works best.
+3. In PoE2 Stasher, click **⚙** (top right) → **Set up stash area…** → **OK**.
+4. The app hides for 3 seconds: **switch back to the game**.
+5. A dark layer appears over the screen. **Drag a box around the stash slots** (just the
+   item area, not the tab names above it).
+6. The app works out the icon size (a few seconds up to a minute) and says how many items
+   it recognised. Done.
+
+Check it worked with **Show sample tags** (fake tags appear over your stash for 6 seconds)
+or **Test scan…** (shows exactly what the app saw and recognised).
+
+Redo the set up if you change your resolution, UI scale or move to another monitor.
 
 ## Use
-Press F7 in game to turn the overlay on or off. It remembers this and turns itself on
-next time once prices are loaded.
 
-- A small notice above your stash says "Checking prices…" while it looks at a tab and
-  "Prices ready · N items" when the tags are up. When you switch tabs the old tags
-  disappear straight away.
-- Each tag is the price of ONE item (one orb, one essence…), in ex, or in div (gold) when
-  it's worth a Divine or more.
-- Tabs you've already looked at show their prices instantly when you come back to them.
-- Prices refresh from poe.ninja every hour.
+- Press **F7** in game (or the **⏻** button) to turn the overlay on or off. The app
+  remembers this for next time.
+- Open your stash. The tags appear within a second or two.
+- The status line in the app tells you what it's doing:
+  - 🟢 **Watching your stash**: all good
+  - 🟡 **Waiting for PoE2 window**: the overlay only works while the game is the active window
+  - ⚪ **Overlay off**: press F7 in game
 
-"Test scan…" shows exactly what the app saw and recognised. If you get wrong tags, move
-"Match strictness" up; if it misses items, move it down.
+**Reading the tags:** each tag is the price of **one** item (one orb, one essence), not the
+whole stack. **Gold** tags are worth a Divine Orb or more. Items poe.ninja doesn't price
+(rares, waystones, most bases) get no tag.
+
+### Settings (⚙)
+
+| Setting | What it does |
+|---|---|
+| League | Which league's prices to use. Pick the one you play in. |
+| Hide items worth less than | Hides tags on cheap items, e.g. `1` hides everything under 1 ex. |
+| Match strictness | Move it **up** if you get wrong tags, **down** if items are missed. |
+| Only while the PoE2 window is active | Hides the overlay when you alt-tab away. |
+
+## Troubleshooting
+
+| Problem | Fix |
+|---|---|
+| No tags at all | Make sure the game is in **Windowed Fullscreen**, the status line says *Watching your stash*, and **Show sample tags** works. |
+| Set up says it recognised 0–2 items | Open the **Currency** tab with several different orbs and try again; drag the box over the slots only. |
+| Some items have wrong prices | Raise **Match strictness** a little. |
+| Some items have no tag | poe.ninja may not price them, or lower **Match strictness** a little. |
+| F7 does nothing | Another program uses F7. Use the ⏻ button instead. |
+| Anything else | Send the file `data\stasher.log` with your report in [Issues](https://github.com/ciutyuk-hash/poe2-stasher/issues). |
+
+## Is it safe for my account?
+
+PoE2 Stasher only takes screenshots of the stash area and draws on top of the screen, like
+other overlays. It does **not** click, press keys, automate anything, read or change the
+game's memory or files, or connect to Grinding Gear Games' servers.
+
+That said, Grinding Gear Games doesn't approve or certify any third-party tools, and its
+policies can change, so like every PoE tool, **use it at your own risk**.
 
 ## Updates
-The app checks GitHub for a new version when it starts and every 6 hours. It downloads
-updates by itself and restarts to install them when you're not in the game. The activity
-log shows each step; ⚙ settings has a "Check now" button.
 
-## Making a release (for the developer)
-1. Bump `VERSION` in `poe2stasher/version.py` (and `LAUNCHER` if `main.py` or the
-   libraries changed, so users get the full download).
-2. Push a tag such as `v2.1.0`. GitHub Actions builds `PoE2Stasher.exe` and publishes
-   the release; every running copy picks it up.
+The app checks this page for a new version when it starts and every 6 hours, downloads it,
+and restarts itself to install it when you're not in the game. *⚙ → Check now* checks
+straight away.
 
-## Safe for your account
-The app only looks at the screen. It never clicks, presses keys or reads game memory.
+## For developers
 
-## Files
-`data\` holds your settings (`stasher.db`), cached prices, item icons and a log
-(`stasher.log`) that helps track down problems.
+```text
+run.bat          run from source (installs numpy, opencv, mss on first run)
+build_exe.bat    build PoE2Stasher.exe into dist\PoE2Stasher
+python -m unittest discover tests
+```
+
+**Releasing:** bump `VERSION` in `poe2stasher/version.py` (and `LAUNCHER` if `main.py` or
+the libraries changed) and push to `main`. GitHub Actions builds the .exe and publishes the
+release; every running copy picks it up.
+
+## Credits
+
+Prices and item pictures come from [poe.ninja](https://poe.ninja).
+
+PoE2 Stasher isn't affiliated with or endorsed by Grinding Gear Games in any way.
+Path of Exile is a trademark of Grinding Gear Games.
