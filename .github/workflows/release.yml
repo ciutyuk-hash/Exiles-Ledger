@@ -1,0 +1,24 @@
+# Builds PoE2Stasher.exe on GitHub and publishes a release whenever a version tag (v2.1.0 …) is pushed.
+name: Release
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt pyinstaller
+      - run: python -m unittest discover tests
+      - run: python build.py
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            release/PoE2Stasher-windows.zip
+            release/poe2stasher-code.zip
+            release/update.json

@@ -1,0 +1,7 @@
+__pycache__/
+data/
+build/
+dist/
+release/
+update_pending/
+update_full/

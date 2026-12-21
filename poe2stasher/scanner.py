@@ -1,0 +1,224 @@
+"""Find known item icons in a screenshot of the stash.
+
+Every priced item from poe.ninja comes with an icon. We shrink each icon to the size
+it appears in game and look for it in the stash area with OpenCV template matching.
+The top-left corner of each icon (where the stack size number is drawn) is ignored.
+"""
+from __future__ import annotations
+
+import os
+import time
+from dataclasses import dataclass
+
+import cv2
+import numpy as np
+
+from .pricing import Price
+
+WORK_CELL = 36          # an ordinary 1x1 icon is matched at about this many pixels
+DEFAULT_THRESHOLD = 0.80
+COLOUR_WEIGHT = 1.5
+COARSE_MARGIN = 0.10   # how much lower the rough check may score than the real one
+SLOT_BG = np.array([22, 22, 24], np.float32)  # dark stash slot behind icons (BGR)
+
+
+@dataclass
+class Detection:
+    x: int
+    y: int
+    w: int
+    h: int
+    price: Price
+    score: float
+
+
+@dataclass
+class _Template:
+    price: Price
+    bgr: np.ndarray
+    mask: np.ndarray
+    mean_v: float
+    mean_s: float
+    top: int
+    full_h: int
+    mean_bgr: np.ndarray
+    coarse: np.ndarray | None = None
+
+
+def icon_unit(icons: list[np.ndarray]) -> float:
+    """Size in icon-file pixels of a 1x1 icon (the smallest common icon size)."""
+    sizes = sorted(min(i.shape[0], i.shape[1]) for i in icons if i is not None)
+    if not sizes:
+        return 64.0
+    return float(sizes[len(sizes) // 4])
+
+
+def _trim(icon: np.ndarray) -> np.ndarray | None:
+    a = icon[:, :, 3]
+    ys, xs = np.where(a > 20)
+    if len(xs) < 20:
+        return None
+    return icon[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
+
+
+class Scanner:
+    def __init__(self, entries: list[tuple[Price, np.ndarray]], scale: float,
+                 threshold: float = DEFAULT_THRESHOLD):
+        """entries: (price, BGRA icon). scale: screen pixels per icon-file pixel."""
+        self.scale = scale
+        self.threshold = threshold
+        unit = icon_unit([e[1] for e in entries])
+        self.down = min(1.0, WORK_CELL / max(unit * scale, 1.0))
+        self.templates: list[_Template] = []
+        f = scale * self.down
+        for price, icon in entries:
+            t = _trim(icon)
+            if t is None:
+                continue
+            w, h = int(round(t.shape[1] * f)), int(round(t.shape[0] * f))
+            if w < 8 or h < 8:
+                continue
+            small = cv2.resize(t, (w, h), interpolation=cv2.INTER_AREA)
+            alpha = small[:, :, 3].astype(np.float32) / 255.0
+            bgr = (small[:, :, :3].astype(np.float32) * alpha[:, :, None]
+                   + SLOT_BG * (1 - alpha[:, :, None])).astype(np.uint8)
+            m = (small[:, :, 3] > 140).astype(np.uint8)
+            # Stack size numbers sit at the top-left: match only the lower part of the icon.
+            top = int(h * 0.40)
+            bgr, m = np.ascontiguousarray(bgr[top:]), m[top:]
+            if m.sum() < 0.15 * m.size or bgr.shape[0] < 6:
+                continue
+            hsv = cv2.cvtColor(bgr, cv2.COLOR_BGR2HSV)
+            sel = m.astype(bool)
+            coarse = cv2.resize(bgr, (max(4, bgr.shape[1] // 2), max(3, bgr.shape[0] // 2)),
+                                interpolation=cv2.INTER_AREA)
+            self.templates.append(_Template(
+                price=price, bgr=bgr, mask=m, top=top, full_h=h,
+                mean_bgr=bgr[m.astype(bool)].astype(np.float32).mean(axis=0),
+                coarse=coarse,
+                mean_v=float(hsv[:, :, 2][sel].mean()), mean_s=float(hsv[:, :, 1][sel].mean())))
+
+    # ------------------------------------------------------------------ scanning
+    def prepare(self, image_bgr: np.ndarray) -> dict:
+        img = image_bgr
+        if self.down < 1.0:
+            img = cv2.resize(img, None, fx=self.down, fy=self.down, interpolation=cv2.INTER_AREA)
+        H, W = img.shape[:2]
+        return {"img": img, "hsv": cv2.cvtColor(img, cv2.COLOR_BGR2HSV),
+                "coarse": cv2.resize(img, (W // 2, H // 2), interpolation=cv2.INTER_AREA)}
+
+    def _match_one(self, prep: dict, t: _Template) -> list[tuple]:
+        img, hsv, coarse_img = prep["img"], prep["hsv"], prep["coarse"]
+        H, W = img.shape[:2]
+        th, tw = t.bgr.shape[:2]
+        if th > H or tw > W:
+            return []
+        # Quick rough check at half size; most icons are ruled out here.
+        ch, cw = t.coarse.shape[:2]
+        if ch < coarse_img.shape[0] and cw < coarse_img.shape[1]:
+            rough = cv2.matchTemplate(coarse_img, t.coarse, cv2.TM_CCOEFF_NORMED)
+            if np.nan_to_num(rough).max() < self.threshold - COARSE_MARGIN:
+                return []
+        res = cv2.matchTemplate(img, t.bgr, cv2.TM_CCOEFF_NORMED)
+        res = np.nan_to_num(res, nan=0.0, posinf=0.0, neginf=0.0)
+        if res.max() < self.threshold:
+            return []
+        k = max(3, min(th, tw) // 2) | 1
+        peaks = (res >= self.threshold) & (res == cv2.dilate(res, np.ones((k, k), np.float32)))
+        ys, xs = np.nonzero(peaks)
+        sel = t.mask.astype(bool)
+        out = []
+        for y, x in zip(ys, xs):
+            patch = hsv[y:y + th, x:x + tw]
+            v = float(patch[:, :, 2][sel].mean())
+            s = float(patch[:, :, 1][sel].mean())
+            # Greyed-out placeholders in special tabs are dim and washed out.
+            if t.mean_v > 30 and v < 0.6 * t.mean_v:
+                continue
+            if t.mean_s > 50 and s < 0.45 * t.mean_s:
+                continue
+            # Same shape but different tint (Gnawed vs Preserved…): prefer the closer colour.
+            pb = img[y:y + th, x:x + tw][sel].astype(np.float32).mean(axis=0)
+            cdist = float(np.abs(pb - t.mean_bgr).mean()) / 255.0
+            rank = float(res[y, x]) - COLOUR_WEIGHT * cdist
+            # Report the whole icon box, not just the lower part we matched.
+            out.append((rank, int(x), int(y) - t.top, tw, t.full_h, t, float(res[y, x])))
+        return out
+
+    def candidates(self, prep: dict, templates: list[_Template] | None = None) -> list[tuple]:
+        """Match many icons at once, spread over all CPU cores (OpenCV releases the GIL)."""
+        templates = self.templates if templates is None else templates
+        if not templates:
+            return []
+        out: list[tuple] = []
+        for part in _pool().map(lambda t: self._match_one(prep, t), templates, chunksize=1) \
+                if len(templates) > 8 else map(lambda t: self._match_one(prep, t), templates):
+            out.extend(part)
+        return out
+
+    def finish(self, cands: list[tuple], offset: tuple[int, int] = (0, 0)) -> list[Detection]:
+        cands = sorted(cands, key=lambda c: c[0], reverse=True)
+        kept: list[tuple] = []
+        for c in cands:
+            if all(_iou(c, k) < 0.25 for k in kept):
+                kept.append(c)
+        ox, oy = offset
+        inv = 1.0 / self.down
+        return [Detection(x=ox + int(x * inv), y=oy + int(y * inv), w=int(w * inv), h=int(h * inv),
+                          price=t.price, score=raw) for _, x, y, w, h, t, raw in kept]
+
+    def scan(self, image_bgr: np.ndarray, offset: tuple[int, int] = (0, 0)) -> list[Detection]:
+        if not self.templates:
+            return []
+        return self.finish(self.candidates(self.prepare(image_bgr)), offset)
+
+
+_POOL = None
+
+
+def _pool():
+    global _POOL
+    if _POOL is None:
+        from concurrent.futures import ThreadPoolExecutor
+        _POOL = ThreadPoolExecutor(max_workers=max(2, min(12, (os.cpu_count() or 4) - 1)),
+                                   thread_name_prefix="scan")
+    return _POOL
+
+
+def _iou(a, b) -> float:
+    ax, ay, aw, ah = a[1], a[2], a[3], a[4]
+    bx, by, bw, bh = b[1], b[2], b[3], b[4]
+    ix = max(0, min(ax + aw, bx + bw) - max(ax, bx))
+    iy = max(0, min(ay + ah, by + bh) - max(ay, by))
+    inter = ix * iy
+    if inter == 0:
+        return 0.0
+    # Overlap relative to the smaller box, so a small icon inside a big one counts.
+    return inter / min(aw * ah, bw * bh)
+
+
+def find_scale(image_bgr: np.ndarray, entries: list[tuple[Price, np.ndarray]],
+               lo: float = 0.3, hi: float = 1.6, progress=None) -> tuple[float, int]:
+    """Try a range of icon sizes and return (best scale, items found at it)."""
+    def score(s: float) -> tuple[int, float]:
+        dets = Scanner(entries, s, threshold=0.78).scan(image_bgr)
+        strong = [d.score for d in dets if d.score >= 0.86]
+        return len(strong), sum(strong)
+
+    coarse = list(np.geomspace(lo, hi, 14))
+    best, best_key = coarse[0], (-1, 0.0)
+    for i, s in enumerate(coarse):
+        if progress:
+            progress(i + 1, len(coarse) + 7)
+        key = score(s)
+        if key > best_key:
+            best, best_key = s, key
+    base = best
+    for j, f in enumerate(np.linspace(0.92, 1.08, 7)):
+        if progress:
+            progress(len(coarse) + j + 1, len(coarse) + 7)
+        s = base * f
+        key = score(s)
+        if key > best_key:
+            best, best_key = s, key
+    return float(best), best_key[0]
