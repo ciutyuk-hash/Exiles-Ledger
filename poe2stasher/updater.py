@@ -2,7 +2,8 @@
 
 Every release on the GitHub repo carries:
   update.json                   {"version": "2.1.0", "launcher": 1}
-  poe2stasher-code.zip          just the app code (small) - used for most updates
+  exilesledger-code.zip         just the app code (small) - used for most updates
+                                (versions before 2.3.1 look for poe2stasher-code.zip instead)
   ExilesLedger-windows.zip         the whole app with ExilesLedger.exe - used when the .exe itself changed
                                 (older releases called it PoE2Stasher-windows.zip)
 
@@ -28,6 +29,7 @@ CURRENT_LAUNCHER = LAUNCHER
 
 API = "https://api.github.com/repos/{repo}/releases/latest"
 UA = f"ExilesLedger/{VERSION}"
+CODE_ZIPS = ("exilesledger-code.zip", "poe2stasher-code.zip")
 FULL_ZIPS = ("ExilesLedger-windows.zip", "PriceLens-windows.zip", "PoE2Stasher-windows.zip")
 
 
@@ -98,9 +100,9 @@ def frozen() -> bool:
 
 def install_code(rel: Release, base_dir: str, progress=None) -> None:
     """Download the code zip and leave it ready in base_dir/update_pending for the next start."""
-    url = rel.assets.get("poe2stasher-code.zip")
+    url = next((rel.assets[n] for n in CODE_ZIPS if n in rel.assets), None)
     if not url:
-        raise RuntimeError("this release has no poe2stasher-code.zip")
+        raise RuntimeError("this release has no code update zip")
     pending = os.path.join(base_dir, "update_pending")
     tmp = tempfile.mkdtemp(prefix="stasher-upd-")
     try:

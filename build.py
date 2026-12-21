@@ -5,7 +5,9 @@
 Makes:
   dist/ExilesLedger/                 the app: ExilesLedger.exe + app/ (code) + data/ (copied if present)
   release/ExilesLedger-windows.zip   the whole app, for new users and for .exe updates
-  release/poe2stasher-code.zip      just the code, for normal auto-updates
+  release/exilesledger-code.zip     just the code, for normal auto-updates
+  release/poe2stasher-code.zip      the same file under its old name, so versions before 2.3.1
+                                    can still update (remove once everyone is on 2.3.1+)
   release/update.json               version info the app checks
 """
 import ast
@@ -96,11 +98,13 @@ def main():
                 if rel.split(os.sep)[1:2] == ["data"]:
                     continue        # never ship anyone's settings
                 z.write(full, rel)
-    with zipfile.ZipFile(os.path.join(REL, "poe2stasher-code.zip"), "w", zipfile.ZIP_DEFLATED) as z:
+    code_zip = os.path.join(REL, "exilesledger-code.zip")
+    with zipfile.ZipFile(code_zip, "w", zipfile.ZIP_DEFLATED) as z:
         for root, _, files in os.walk(app_code):
             for f in files:
                 full = os.path.join(root, f)
                 z.write(full, os.path.relpath(full, os.path.dirname(app_code)))
+    shutil.copy(code_zip, os.path.join(REL, "poe2stasher-code.zip"))   # for versions before 2.3.1
     json.dump({"version": version, "launcher": launcher},
               open(os.path.join(REL, "update.json"), "w"))
 

@@ -41,7 +41,11 @@ jobs:
           body: |
             Download **ExilesLedger-windows.zip**, unzip it anywhere and run **ExilesLedger.exe**.
             It keeps itself up to date after that.
+
+            *The other files are used by the app's automatic updates - you don't need to download them.
+            (poe2stasher-code.zip is only there so copies older than 2.3.1 can still update.)*
           files: |
             release/ExilesLedger-windows.zip
+            release/exilesledger-code.zip
             release/poe2stasher-code.zip
             release/update.json
