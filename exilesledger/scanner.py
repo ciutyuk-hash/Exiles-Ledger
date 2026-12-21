@@ -18,7 +18,7 @@ import numpy as np
 from .pricing import Price
 
 WORK_CELL = 36          # an ordinary 1x1 icon is matched at about this many pixels
-DEFAULT_THRESHOLD = 0.80
+DEFAULT_THRESHOLD = 0.76   # tested on real essence, abyss and empty tabs
 COLOUR_WEIGHT = 1.5
 COARSE_MARGIN = 0.10
 MAX_COLOUR_DIFF = 0.22   # beyond this the colours clearly don't match   # how much lower the rough check may score than the real one

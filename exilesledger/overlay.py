@@ -22,7 +22,7 @@ import numpy as np
 from . import winapi
 from .icons import IconLibrary
 from .parser import norm
-from .scanner import Detection, Scanner, find_scale
+from .scanner import DEFAULT_THRESHOLD, Detection, Scanner, find_scale
 
 log = logging.getLogger("exilesledger.overlay")
 
@@ -283,7 +283,10 @@ class OverlayController:
         e.bind("<Return>", lambda ev: self._save_opts())
         ttk.Label(use, text="ex").grid(row=1, column=2, sticky="w")
         ttk.Label(use, text="Match strictness").grid(row=2, column=0, sticky="w")
-        self.thr_var = tk.DoubleVar(value=float(s.get_setting("ov_threshold", "0.80")))
+        saved = s.get_setting("ov_threshold")
+        if saved in (None, "0.80"):      # 0.80 was the old default; 0.76 suits real stash art better
+            saved = f"{DEFAULT_THRESHOLD:.2f}"
+        self.thr_var = tk.DoubleVar(value=float(saved))
         ttk.Scale(use, from_=0.70, to=0.95, variable=self.thr_var, length=180,
                   command=lambda v: self._thr_moved()).grid(row=2, column=1, columnspan=2, sticky="w")
         self.thr_label = ttk.Label(use, style="Sub.TLabel")
