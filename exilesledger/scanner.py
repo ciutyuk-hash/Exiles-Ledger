@@ -6,6 +6,8 @@ The top-left corner of each icon (where the stack size number is drawn) is ignor
 """
 from __future__ import annotations
 
+import base64
+import json
 import os
 import time
 from dataclasses import dataclass
@@ -47,6 +49,26 @@ class _Template:
     coarse: np.ndarray | None = None
 
 
+REF_CELL = 108.0   # poe.ninja draws one inventory square as 108 pixels; everything is sized to that
+
+
+def icon_cells(url: str) -> tuple[int, int]:
+    """How many inventory squares (wide, high) an icon covers.
+
+    GGG's own image links (web.poecdn.com/gen/image/<base64>/…) say it, e.g. a belt is 2x1.
+    poe.ninja's currency-style pictures are always one square.
+    """
+    if "/gen/image/" in url:
+        try:
+            seg = url.split("/gen/image/")[1].split("/")[0]
+            info = json.loads(base64.urlsafe_b64decode(seg + "=" * (-len(seg) % 4)))
+            meta = next(x for x in info if isinstance(x, dict))
+            return max(1, int(meta.get("w", 1))), max(1, int(meta.get("h", 1)))
+        except Exception:  # noqa: BLE001
+            pass
+    return 1, 1
+
+
 def icon_unit(icons: list[np.ndarray]) -> float:
     """Size in icon-file pixels of a 1x1 icon (the smallest common icon size)."""
     sizes = sorted(min(i.shape[0], i.shape[1]) for i in icons if i is not None)
@@ -69,11 +91,15 @@ class Scanner:
         """entries: (price, BGRA icon). scale: screen pixels per icon-file pixel."""
         self.scale = scale
         self.threshold = threshold
-        unit = icon_unit([e[1] for e in entries])
-        self.down = min(1.0, WORK_CELL / max(unit * scale, 1.0))
+        # scale = screen pixels per poe.ninja picture pixel (108 px per inventory square).
+        self.down = min(1.0, WORK_CELL / max(REF_CELL * scale, 1.0))
         self.templates: list[_Template] = []
-        f = scale * self.down
         for price, icon in entries:
+            # Bring every picture to 108 px per square first: GGG's unique pictures use 47,
+            # and a few poe.ninja ones 80, so one shared scale would make them the wrong size.
+            cw, _ = icon_cells(getattr(price, "icon", "") or "")
+            per_square = icon.shape[1] / cw
+            f = scale * self.down * (REF_CELL / max(per_square, 1.0))
             t = _trim(icon)
             if t is None:
                 continue

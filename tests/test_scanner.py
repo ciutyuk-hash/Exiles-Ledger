@@ -17,7 +17,8 @@ class ScannerTests(unittest.TestCase):
         screen, (rx, ry, w, h), truth = make_screen(entries, scale=0.6)
         region = screen[ry:ry + h, rx:rx + w]
         scale, n = find_scale(region, entries[:50])
-        self.assertAlmostEqual(scale, 0.6, delta=0.05)
+        # test pictures are 78 px per square; the scanner sizes everything as 108 px per square
+        self.assertAlmostEqual(scale, 0.6 * 78 / 108, delta=0.04)
         dets = Scanner(entries, scale).scan(region, (rx, ry))
         names = {t[0] for t in truth}
         found = [d.price.name for d in dets]

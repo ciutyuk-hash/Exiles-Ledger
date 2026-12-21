@@ -44,6 +44,8 @@ def fmt_tag(ex: float, ex_per_div: float | None) -> str:
         return f"{ex:.0f} ex"
     if ex >= 1:
         return f"{ex:.1f} ex"
+    if ex < 0.01:
+        return "<0.01 ex"
     return f"{ex:.2f} ex"
 
 
@@ -819,10 +821,16 @@ class OverlayController:
         f = min(1.0, 900 / w, 700 / h)
         if f < 1:
             out = cv2.resize(out, None, fx=f, fy=f, interpolation=cv2.INTER_AREA)
-        try:   # keep copies so problems can be shared and looked at
-            cv2.imwrite(os.path.join(self.data_dir, "test_scan.png"), img)
-            cv2.imwrite(os.path.join(self.data_dir, "test_scan_marked.png"), out)
-            self._say("Test scan saved as data\\test_scan.png and test_scan_marked.png", "info")
+        try:   # keep copies so problems can be shared and looked at (the last 10 scans)
+            folder = os.path.join(self.data_dir, "test_scans")
+            os.makedirs(folder, exist_ok=True)
+            stamp = time.strftime("%Y-%m-%d_%H-%M-%S")
+            cv2.imwrite(os.path.join(folder, f"{stamp}.png"), img)
+            cv2.imwrite(os.path.join(folder, f"{stamp}_marked.png"), out)
+            scans = sorted(f for f in os.listdir(folder) if f.endswith(".png"))
+            for old in scans[:-20]:
+                os.remove(os.path.join(folder, old))
+            self._say(f"Test scan saved in data\\test_scans ({stamp})", "info")
         except Exception:  # noqa: BLE001
             pass
         ok, png = cv2.imencode(".png", out)
