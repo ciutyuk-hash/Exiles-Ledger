@@ -18,7 +18,8 @@ from .pricing import Price
 WORK_CELL = 36          # an ordinary 1x1 icon is matched at about this many pixels
 DEFAULT_THRESHOLD = 0.80
 COLOUR_WEIGHT = 1.5
-COARSE_MARGIN = 0.10   # how much lower the rough check may score than the real one
+COARSE_MARGIN = 0.10
+MAX_COLOUR_DIFF = 0.22   # beyond this the colours clearly don't match   # how much lower the rough check may score than the real one
 SLOT_BG = np.array([22, 22, 24], np.float32)  # dark stash slot behind icons (BGR)
 
 
@@ -42,6 +43,7 @@ class _Template:
     top: int
     full_h: int
     mean_bgr: np.ndarray
+    detail: float = 0.0
     coarse: np.ndarray | None = None
 
 
@@ -95,6 +97,7 @@ class Scanner:
             self.templates.append(_Template(
                 price=price, bgr=bgr, mask=m, top=top, full_h=h,
                 mean_bgr=bgr[m.astype(bool)].astype(np.float32).mean(axis=0),
+                detail=_detail(bgr, m.astype(bool)),
                 coarse=coarse,
                 mean_v=float(hsv[:, :, 2][sel].mean()), mean_s=float(hsv[:, :, 1][sel].mean())))
 
@@ -137,9 +140,15 @@ class Scanner:
                 continue
             if t.mean_s > 50 and s < 0.45 * t.mean_s:
                 continue
+            # Empty slots are dark and nearly flat; a real icon has about as much detail
+            # (light and dark spots) as the picture it matched.
+            if t.detail > 12 and _detail(img[y:y + th, x:x + tw], sel) < 0.5 * t.detail:
+                continue
             # Same shape but different tint (Gnawed vs Preserved…): prefer the closer colour.
             pb = img[y:y + th, x:x + tw][sel].astype(np.float32).mean(axis=0)
             cdist = float(np.abs(pb - t.mean_bgr).mean()) / 255.0
+            if cdist > MAX_COLOUR_DIFF:
+                continue
             rank = float(res[y, x]) - COLOUR_WEIGHT * cdist
             # Report the whole icon box, not just the lower part we matched.
             out.append((rank, int(x), int(y) - t.top, tw, t.full_h, t, float(res[y, x])))
@@ -183,6 +192,12 @@ def _pool():
         _POOL = ThreadPoolExecutor(max_workers=max(2, min(12, (os.cpu_count() or 4) - 1)),
                                    thread_name_prefix="scan")
     return _POOL
+
+
+def _detail(bgr: np.ndarray, sel: np.ndarray) -> float:
+    """How much light/dark variation a picture has (standard deviation of brightness)."""
+    g = cv2.cvtColor(bgr, cv2.COLOR_BGR2GRAY)[sel]
+    return float(g.std()) if g.size else 0.0
 
 
 def _iou(a, b) -> float:

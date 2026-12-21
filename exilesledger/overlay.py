@@ -231,6 +231,8 @@ class OverlayController:
         self.scale = float(sc) if sc else None
         self.enabled = False
         self.game_active = False
+        self._last_dets: list = []
+        self._hidden_area = None
         self.want_on = self.store.get_setting("ov_on", "0") == "1"   # turn on once ready
         self.icons_ready = False
         self.busy = False
@@ -344,7 +346,14 @@ class OverlayController:
             self.scan_label.config(text=f"Last scan: {n} priced item(s) recognised in {secs:.1f}s"
                                         f" · {time.strftime('%H:%M:%S')}")
         elif kind == "ov_clear":
+            self._last_dets = []
             self.window.clear()
+        elif kind == "ov_hide_area":
+            self._hidden_area = payload
+            self._draw(self._last_dets, keep=True)
+        elif kind == "ov_unhide":
+            self._hidden_area = None
+            self._draw(self._last_dets, keep=True)
         elif kind == "ov_toast":
             text, colour, secs = payload
             if self.enabled or not text:
@@ -432,9 +441,13 @@ class OverlayController:
             self._scanner, self._scanner_key = sc, key
         return sc
 
-    def _draw(self, dets: list[Detection]) -> None:
+    def _draw(self, dets: list[Detection], keep: bool = False) -> None:
         if not self.enabled:
             return
+        self._last_dets = dets
+        if not keep:
+            self._hidden_area = None
+        area = self._hidden_area
         rate = self.app.prices.ex_per_div
         overrides = self.store.overrides(self.app.league) if self.app.league else {}
         try:
@@ -443,13 +456,15 @@ class OverlayController:
             min_ex = 0.0
         tags = []
         for d in dets:
+            if area and not (d.x + d.w < area[0] or d.x > area[2] or d.y + d.h < area[1] or d.y > area[3]):
+                continue        # under a tooltip
             # Always use today's price list, even for a tab remembered from before an update.
             current = self.app.prices.price_name(d.price.name)
             ex = overrides.get(norm(d.price.name), current.unit_ex if current else d.price.unit_ex)
             if ex is None or ex < min_ex:
                 continue
             tags.append((d.x, d.y, d.w, d.h, fmt_tag(ex, rate), tag_colour(ex, rate)))
-        log.info("draw: %d detections -> %d tags", len(dets), len(tags))
+        log.debug("draw: %d detections -> %d tags", len(dets), len(tags))
         if tags:
             self.window.show(tags)
         else:
@@ -501,7 +516,8 @@ class OverlayController:
         post = self.app.events.put
         state = {"shown": None, "prev": None, "showing": False, "idle_until": 0.0,
                  "last_title": None, "cache": collections.deque(maxlen=40),
-                 "recent": collections.deque(maxlen=6), "busy_toast": False}
+                 "recent": collections.deque(maxlen=6), "busy_toast": False,
+                 "hover_hidden": False}
         log.info("worker started")
         with _MSS() as sct:
             while True:
@@ -517,6 +533,27 @@ class OverlayController:
     def _thumb(img: np.ndarray) -> np.ndarray:
         return cv2.resize(cv2.cvtColor(img, cv2.COLOR_BGR2GRAY), (64, 64),
                           interpolation=cv2.INTER_AREA).astype(np.int16)
+
+    def _mouse_in_region(self) -> bool:
+        pos = winapi.cursor_position()
+        if pos is None or not self.region:
+            return False
+        x, y, w, h = self.region
+        return x <= pos[0] < x + w and y <= pos[1] < y + h
+
+    @staticmethod
+    def _changed_fraction(a, b) -> float:
+        return float((np.abs(a - b) > 12).mean())
+
+    def _changed_box(self, a, b):
+        """Screen rectangle around the part of the stash that changed (e.g. a tooltip)."""
+        ys, xs = np.nonzero(np.abs(a - b) > 12)
+        if len(xs) == 0:
+            return None
+        x, y, w, h = self.region
+        sx, sy = w / a.shape[1], h / a.shape[0]
+        return (int(x + (xs.min() - 1) * sx), int(y + (ys.min() - 1) * sy),
+                int(x + (xs.max() + 2) * sx), int(y + (ys.max() + 2) * sy))
 
     @staticmethod
     def _diff(a, b) -> float:
@@ -567,13 +604,26 @@ class OverlayController:
         thumb = self._thumb(img)
         if self._diff(thumb, state["shown"]) < 3.0:
             state["prev"] = thumb          # nothing changed: keep the tags we have
+            if state["hover_hidden"]:
+                post(("ov_unhide", None))  # tooltip gone again: show every tag
+                state["hover_hidden"] = False
             time.sleep(0.1)
             return
-        # The stash looks different (new tab, item moved, stash closed): old tags are wrong now.
-        self._hide(post, state)
+        # Something changed. If the mouse is over the stash and only part of it changed, it's
+        # an item tooltip (or an item being moved): keep the tags, just hide the ones covered.
+        hover = self._mouse_in_region() and state["shown"] is not None and \
+            self._changed_fraction(thumb, state["shown"]) < 0.6
+        if hover:
+            box = self._changed_box(thumb, state["shown"])
+            if box:
+                post(("ov_hide_area", box))
+                state["hover_hidden"] = True
+        else:
+            # A different tab, the stash closing, …: old tags are wrong now.
+            self._hide(post, state)
         if self._diff(thumb, state["prev"]) > 2.0:
-            state["prev"] = thumb          # still changing (tab animation, game world): wait
-            time.sleep(0.06)
+            state["prev"] = thumb          # still changing (tab animation, mouse moving): wait
+            time.sleep(0.06 if not hover else 0.12)
             return
         if time.time() < state["idle_until"]:
             time.sleep(0.1)
@@ -596,10 +646,23 @@ class OverlayController:
             if c_key == key and self._diff(thumb, c_thumb) < 2.0:
                 post(("ov_dets", (c_dets, 0.0)))
                 state["shown"], state["showing"] = thumb, bool(c_dets)
+                state["hover_hidden"] = False
+                if hover:
+                    return          # just the mouse moving about: no notice
                 self._done_toast(post, state, len(c_dets) if len(c_dets) >= 2 or state["busy_toast"] else 0)
                 if len(c_dets) >= 2:
                     post(("ov_log", (f"Tab seen before - {len(c_dets)} prices shown instantly", "ok")))
                 return
+
+        if hover:
+            # Mouse resting on the stash: quietly refresh the tags (an item may have moved).
+            t0 = time.time()
+            dets = sc.finish(sc.candidates(sc.prepare(img)), offset)
+            log.info("quiet rescan (mouse over stash): %d items in %.2fs", len(dets), time.time() - t0)
+            post(("ov_dets", (dets, time.time() - t0)))
+            state["shown"], state["showing"] = thumb, bool(dets)
+            state["hover_hidden"] = False
+            return
 
         t0 = time.time()
         prep = sc.prepare(img)
@@ -756,6 +819,12 @@ class OverlayController:
         f = min(1.0, 900 / w, 700 / h)
         if f < 1:
             out = cv2.resize(out, None, fx=f, fy=f, interpolation=cv2.INTER_AREA)
+        try:   # keep copies so problems can be shared and looked at
+            cv2.imwrite(os.path.join(self.data_dir, "test_scan.png"), img)
+            cv2.imwrite(os.path.join(self.data_dir, "test_scan_marked.png"), out)
+            self._say("Test scan saved as data\\test_scan.png and test_scan_marked.png", "info")
+        except Exception:  # noqa: BLE001
+            pass
         ok, png = cv2.imencode(".png", out)
         top = tk.Toplevel(self.root)
         top.title(f"Test scan - {len(dets)} items recognised in {secs:.1f}s")
