@@ -3,7 +3,7 @@
 Every release on the GitHub repo carries:
   update.json                   {"version": "2.1.0", "launcher": 1}
   poe2stasher-code.zip          just the app code (small) - used for most updates
-  PriceLens-windows.zip         the whole app with PriceLens.exe - used when the .exe itself changed
+  ExilesLedger-windows.zip         the whole app with ExilesLedger.exe - used when the .exe itself changed
                                 (older releases called it PoE2Stasher-windows.zip)
 
 Code updates are unpacked into "update_pending" and applied by the launcher on the next
@@ -27,8 +27,8 @@ from .version import LAUNCHER, VERSION
 CURRENT_LAUNCHER = LAUNCHER
 
 API = "https://api.github.com/repos/{repo}/releases/latest"
-UA = f"PriceLens/{VERSION}"
-FULL_ZIPS = ("PriceLens-windows.zip", "PoE2Stasher-windows.zip")
+UA = f"ExilesLedger/{VERSION}"
+FULL_ZIPS = ("ExilesLedger-windows.zip", "PriceLens-windows.zip", "PoE2Stasher-windows.zip")
 
 
 def parse_version(v: str) -> tuple[int, ...]:

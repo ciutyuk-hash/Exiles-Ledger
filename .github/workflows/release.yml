@@ -1,4 +1,4 @@
-# Builds PriceLens.exe and publishes a GitHub release whenever VERSION in
+# Builds ExilesLedger.exe and publishes a GitHub release whenever VERSION in
 # poe2stasher/version.py changes on main (or when run by hand from the Actions tab).
 name: Release
 on:
@@ -36,12 +36,12 @@ jobs:
         if: steps.v.outputs.exists == 'false'
         with:
           tag_name: v${{ steps.v.outputs.version }}
-          name: Price Lens ${{ steps.v.outputs.version }}
+          name: Exile's Ledger ${{ steps.v.outputs.version }}
           target_commitish: ${{ github.sha }}
           body: |
-            Download **PriceLens-windows.zip**, unzip it anywhere and run **PriceLens.exe**.
+            Download **ExilesLedger-windows.zip**, unzip it anywhere and run **ExilesLedger.exe**.
             It keeps itself up to date after that.
           files: |
-            release/PriceLens-windows.zip
+            release/ExilesLedger-windows.zip
             release/poe2stasher-code.zip
             release/update.json

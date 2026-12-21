@@ -1,10 +1,10 @@
-"""Build PriceLens.exe and the release files.
+"""Build ExilesLedger.exe and the release files.
 
     python build.py
 
 Makes:
-  dist/PriceLens/                 the app: PriceLens.exe + app/ (code) + data/ (copied if present)
-  release/PriceLens-windows.zip   the whole app, for new users and for .exe updates
+  dist/ExilesLedger/                 the app: ExilesLedger.exe + app/ (code) + data/ (copied if present)
+  release/ExilesLedger-windows.zip   the whole app, for new users and for .exe updates
   release/poe2stasher-code.zip      just the code, for normal auto-updates
   release/update.json               version info the app checks
 """
@@ -19,7 +19,7 @@ import zipfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PKG = os.path.join(HERE, "poe2stasher")
-DIST = os.path.join(HERE, "dist", "PriceLens")
+DIST = os.path.join(HERE, "dist", "ExilesLedger")
 REL = os.path.join(HERE, "release")
 
 
@@ -60,7 +60,7 @@ def imports_used_by_app():
 
 def main():
     version, launcher = read_version()
-    print(f"Building Price Lens {version} (launcher {launcher})")
+    print(f"Building Exile's Ledger {version} (launcher {launcher})")
     icon = os.path.join(HERE, "assets", "chest.ico")
     if not os.path.exists(icon):
         sys.path.insert(0, HERE)
@@ -69,7 +69,7 @@ def main():
         write_ico(icon)
 
     cmd = [sys.executable, "-m", "PyInstaller", "--noconfirm", "--clean", "--windowed",
-           "--name", "PriceLens", "--icon", icon, "--exclude-module", "poe2stasher",
+           "--name", "ExilesLedger", "--icon", icon, "--exclude-module", "poe2stasher",
            "--distpath", os.path.join(HERE, "dist"), "--workpath", os.path.join(HERE, "build"),
            "--specpath", os.path.join(HERE, "build")]
     for m in imports_used_by_app():
@@ -88,7 +88,7 @@ def main():
     if os.path.exists(REL):
         shutil.rmtree(REL)
     os.makedirs(REL)
-    with zipfile.ZipFile(os.path.join(REL, "PriceLens-windows.zip"), "w", zipfile.ZIP_DEFLATED) as z:
+    with zipfile.ZipFile(os.path.join(REL, "ExilesLedger-windows.zip"), "w", zipfile.ZIP_DEFLATED) as z:
         for root, _, files in os.walk(DIST):
             for f in files:
                 full = os.path.join(root, f)

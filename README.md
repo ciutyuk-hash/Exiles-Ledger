@@ -1,23 +1,23 @@
 <p align="center"><img src="docs/chest.png" width="96" alt=""></p>
 
-<h1 align="center">Price Lens</h1>
+<h1 align="center">Exile's Ledger</h1>
 
 <p align="center"><i>for Path of Exile 2</i></p>
 
 <p align="center"><b>See what everything in your Path of Exile 2 stash is worth, right on top of the game.</b></p>
 
 <p align="center">
-  <a href="https://github.com/ciutyuk-hash/poe2-stasher/releases/latest"><b>⬇ Download the latest version</b></a>
+  <a href="https://github.com/ciutyuk-hash/Exiles-Ledger/releases/latest"><b>⬇ Download the latest version</b></a>
 </p>
 
 ---
 
-Price Lens is a small Windows app that puts a price tag on the items in your stash
+Exile's Ledger is a small Windows app that puts a price tag on the items in your stash
 while you play. Open a stash tab, and each item it recognises gets its current
 [poe.ninja](https://poe.ninja/poe2/economy) price in its corner: in Exalted Orbs, or in
 Divine Orbs (gold) when it's worth a Divine or more.
 
-Path of Exile 2 has no stash API, so Price Lens works the way you do: it **looks at the
+Path of Exile 2 has no stash API, so Exile's Ledger works the way you do: it **looks at the
 screen** and recognises items by their icons. It never touches the game itself: no
 clicking, no key presses, no reading the game's memory, no logging in to your account.
 
@@ -32,7 +32,7 @@ clicking, no key presses, no reading the game's memory, no logging in to your ac
   prices instantly.
 - **One hotkey.** Press **F7** in game to turn the overlay on or off.
 - **Always current.** Prices refresh every hour. They come from [poe.ninja](https://poe.ninja/poe2/economy),
-  copied hourly into this project's [price data](https://github.com/ciutyuk-hash/poe2-stasher/releases/tag/prices)
+  copied hourly into this project's [price data](https://github.com/ciutyuk-hash/Exiles-Ledger/releases/tag/prices)
   so poe.ninja gets one request an hour no matter how many people use the app.
 - **Updates itself.** New versions download and install automatically, and never while
   you're in the middle of playing.
@@ -46,10 +46,10 @@ clicking, no key presses, no reading the game's memory, no logging in to your ac
 
 ## Install
 
-1. Go to the [latest release](https://github.com/ciutyuk-hash/poe2-stasher/releases/latest)
-   and download **`PriceLens-windows.zip`**.
-2. Unzip it anywhere, for example `C:\Games\PriceLens`.
-3. Double-click **`PriceLens.exe`**.
+1. Go to the [latest release](https://github.com/ciutyuk-hash/Exiles-Ledger/releases/latest)
+   and download **`ExilesLedger-windows.zip`**.
+2. Unzip it anywhere, for example `C:\Games\ExilesLedger`.
+3. Double-click **`ExilesLedger.exe`**.
 
 The first time, Windows may show *"Windows protected your PC"* because the app isn't
 signed. Click **More info → Run anyway**.
@@ -65,7 +65,7 @@ The app needs to know where your stash is on the screen and how big the icons ar
    **Windowed Fullscreen** (or Windowed). The overlay can't draw over exclusive Fullscreen.
 2. **Open your stash** on a tab with several different items in it. The **Currency** tab
    works best.
-3. In Price Lens, click **⚙** (top right) → **Set up stash area…** → **OK**.
+3. In Exile's Ledger, click **⚙** (top right) → **Set up stash area…** → **OK**.
 4. The app hides for 3 seconds: **switch back to the game**.
 5. A dark layer appears over the screen. **Drag a box around the stash slots** (just the
    item area, not the tab names above it).
@@ -109,11 +109,11 @@ whole stack. **Gold** tags are worth a Divine Orb or more. Items poe.ninja doesn
 | Some items have wrong prices | Raise **Match strictness** a little. |
 | Some items have no tag | poe.ninja may not price them, or lower **Match strictness** a little. |
 | F7 does nothing | Another program uses F7. Use the ⏻ button instead. |
-| Anything else | Send the file `data\pricelens.log` with your report in [Issues](https://github.com/ciutyuk-hash/poe2-stasher/issues). |
+| Anything else | Send the file `data\exilesledger.log` with your report in [Issues](https://github.com/ciutyuk-hash/Exiles-Ledger/issues). |
 
 ## Is it safe for my account?
 
-Price Lens only takes screenshots of the stash area and draws on top of the screen, like
+Exile's Ledger only takes screenshots of the stash area and draws on top of the screen, like
 other overlays. It does **not** click, press keys, automate anything, read or change the
 game's memory or files, or connect to Grinding Gear Games' servers.
 
@@ -130,7 +130,7 @@ straight away.
 
 ```text
 run.bat          run from source (installs numpy, opencv, mss on first run)
-build_exe.bat    build PriceLens.exe into dist\PriceLens
+build_exe.bat    build ExilesLedger.exe into dist\ExilesLedger
 python -m unittest discover tests
 ```
 
@@ -146,5 +146,5 @@ release; every running copy picks it up.
 
 Prices and item pictures come from [poe.ninja](https://poe.ninja). Thank you!
 
-Price Lens isn't affiliated with or endorsed by Grinding Gear Games in any way.
+Exile's Ledger isn't affiliated with or endorsed by Grinding Gear Games in any way.
 Path of Exile is a trademark of Grinding Gear Games.

@@ -17,7 +17,7 @@ from urllib.error import HTTPError
 from .parser import ParsedItem, lookup_keys, norm
 
 BASE = "https://poe.ninja/poe2/api/economy"
-USER_AGENT = "PriceLens/2 (PoE2 stash price overlay; +https://github.com/ciutyuk-hash/poe2-stasher)"
+USER_AGENT = "ExilesLedger/2 (PoE2 stash price overlay; +https://github.com/ciutyuk-hash/Exiles-Ledger)"
 
 # Hourly copy of poe.ninja's prices, published by this project's GitHub Actions ("prices"
 # release), so poe.ninja gets one request an hour in total instead of one from every user.

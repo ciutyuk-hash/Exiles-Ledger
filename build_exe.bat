@@ -7,6 +7,6 @@ echo Installing build tools (one time)...
 %PY% build.py
 if errorlevel 1 (echo. & echo Build failed - see the messages above. & pause & exit /b 1)
 echo.
-echo PriceLens.exe is in the dist\PriceLens folder.
-start "" "dist\PriceLens"
+echo ExilesLedger.exe is in the dist\ExilesLedger folder.
+start "" "dist\ExilesLedger"
 pause

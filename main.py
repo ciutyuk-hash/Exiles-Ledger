@@ -1,6 +1,6 @@
-"""Price Lens launcher.
+"""Exile's Ledger launcher.
 
-Run with run.bat (Python) or as PriceLens.exe. Before loading the app it installs any
+Run with run.bat (Python) or as ExilesLedger.exe. Before loading the app it installs any
 update that was downloaded last time (the "update_pending" folder).
 """
 import os
