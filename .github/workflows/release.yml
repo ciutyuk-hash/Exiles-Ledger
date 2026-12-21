@@ -1,8 +1,11 @@
-# Builds PoE2Stasher.exe on GitHub and publishes a release whenever a version tag (v2.1.0 …) is pushed.
+# Builds PoE2Stasher.exe and publishes a GitHub release whenever VERSION in
+# poe2stasher/version.py changes on main (or when run by hand from the Actions tab).
 name: Release
 on:
   push:
-    tags: ["v*"]
+    branches: [main]
+    paths: ["poe2stasher/**", "main.py", "build.py", "requirements.txt", ".github/workflows/release.yml"]
+  workflow_dispatch:
 permissions:
   contents: write
 jobs:
@@ -10,14 +13,34 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Read version
+        id: v
+        shell: bash
+        run: |
+          v=$(python -c "import re;print(re.search(r'VERSION\s*=\s*\"([^\"]+)\"', open('poe2stasher/version.py').read()).group(1))")
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          if gh release view "v$v" >/dev/null 2>&1; then echo "exists=true" >> "$GITHUB_OUTPUT"; else echo "exists=false" >> "$GITHUB_OUTPUT"; fi
+        env:
+          GH_TOKEN: ${{ github.token }}
       - uses: actions/setup-python@v5
+        if: steps.v.outputs.exists == 'false'
         with:
           python-version: "3.12"
-      - run: pip install -r requirements.txt pyinstaller
-      - run: python -m unittest discover tests
-      - run: python build.py
+      - if: steps.v.outputs.exists == 'false'
+        run: pip install -r requirements.txt pyinstaller
+      - if: steps.v.outputs.exists == 'false'
+        run: python -m unittest discover tests
+      - if: steps.v.outputs.exists == 'false'
+        run: python build.py
       - uses: softprops/action-gh-release@v2
+        if: steps.v.outputs.exists == 'false'
         with:
+          tag_name: v${{ steps.v.outputs.version }}
+          name: PoE2 Stasher ${{ steps.v.outputs.version }}
+          target_commitish: ${{ github.sha }}
+          body: |
+            Download **PoE2Stasher-windows.zip**, unzip it anywhere and run **PoE2Stasher.exe**.
+            It keeps itself up to date after that.
           files: |
             release/PoE2Stasher-windows.zip
             release/poe2stasher-code.zip
