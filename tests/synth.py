@@ -1,6 +1,6 @@
 """Synthetic stash screenshots for testing the icon scanner."""
 import cv2, numpy as np
-from poe2stasher.pricing import Price
+from exilesledger.pricing import Price
 
 def make_icons(n=60, seed=1, unit=78):
     rng = np.random.default_rng(seed)

@@ -7,7 +7,7 @@ import os
 import shutil
 import sys
 
-LAUNCHER_VERSION = 1
+LAUNCHER_VERSION = 2
 
 
 def base_dir() -> str:
@@ -18,10 +18,10 @@ def base_dir() -> str:
 
 def apply_pending(base: str, app_dir: str):
     pending = os.path.join(base, "update_pending")
-    new_code = os.path.join(pending, "poe2stasher")
+    new_code = os.path.join(pending, "exilesledger")
     if not os.path.isdir(new_code):
         return None
-    target = os.path.join(app_dir, "poe2stasher")
+    target = os.path.join(app_dir, "exilesledger")
     old = target + ".old"
     if os.path.exists(old):
         shutil.rmtree(old)
@@ -49,7 +49,7 @@ def main() -> None:
     except Exception as e:  # keep running the old version
         error = str(e)
     sys.path.insert(0, app_dir)
-    from poe2stasher.app import main as run_app
+    from exilesledger.app import main as run_app
     run_app(base_dir=base, launcher=LAUNCHER_VERSION, applied=applied, apply_error=error)
 
 

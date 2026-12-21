@@ -4,7 +4,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 try:
     import cv2  # noqa: F401
     from synth import make_icons, make_screen
-    from poe2stasher.scanner import Scanner, find_scale
+    from exilesledger.scanner import Scanner, find_scale
     HAVE_CV = True
 except ImportError:
     HAVE_CV = False

@@ -7,6 +7,7 @@ import logging.handlers
 import os
 import platform
 import queue
+import sys
 import threading
 import time
 import tkinter as tk
@@ -19,7 +20,7 @@ from .version import UPDATE_REPO, VERSION
 
 UPDATE_EVERY = 6 * 3600
 POLL_MS = 100
-log = logging.getLogger("poe2stasher")
+log = logging.getLogger("exilesledger")
 
 # Colours
 BG = "#17191e"        # log area
@@ -45,7 +46,10 @@ class App:
         self.last_update_check = 0.0
         self.data_dir = data_dir
         os.makedirs(data_dir, exist_ok=True)
-        self.store = Store(os.path.join(data_dir, "stasher.db"))
+        old_db, db = os.path.join(data_dir, "stasher.db"), os.path.join(data_dir, "ledger.db")
+        if os.path.exists(old_db) and not os.path.exists(db):
+            os.replace(old_db, db)      # settings from older versions
+        self.store = Store(db)
         self.prices = PriceBook(os.path.join(data_dir, "price_cache"))
         self.events: queue.Queue = queue.Queue()
         self.league = self.store.get_setting("league") or ""
@@ -73,7 +77,7 @@ class App:
             self.activity(f"Updated to version {applied}")
         if apply_error:
             self.activity(f"Couldn't install the downloaded update: {apply_error}", "err")
-        if self.overlay and self.overlay.region:
+        if self.overlay and self.overlay.region and self.overlay.scale:
             x, y, w, h = self.overlay.region
             self.activity(f"Stash area: {w}x{h} at X={x} Y={y}, icon size {self.overlay.scale:.2f}", "info")
         if self.league:
@@ -82,6 +86,7 @@ class App:
         self.root.after(POLL_MS, self.poll)
         self.root.after(300, self._tick_status)
         self.root.after(3000, self.check_updates)
+        self.root.after(15000, self._remove_old_files)
 
     # ================================================================= look
     def _style(self) -> None:
@@ -383,6 +388,28 @@ class App:
             self.activity(f"Couldn't load prices from poe.ninja: {payload}", "err")
             if self.overlay:
                 self.overlay.window.toast("Couldn't load prices from poe.ninja", YELLOW, self.overlay.region, 4)
+
+    def _remove_old_files(self) -> None:
+        """Tidy up files left by older versions (PoE2 Stasher / Price Lens)."""
+        if not updater.frozen():
+            return
+        import shutil
+        me = os.path.normcase(os.path.abspath(sys.executable))
+        removed = []
+        for name in ("PoE2Stasher.exe", "PriceLens.exe"):
+            p = os.path.join(self.base_dir, name)
+            if os.path.exists(p) and os.path.normcase(p) != me:
+                try:
+                    os.remove(p)
+                    removed.append(name)
+                except OSError:
+                    pass
+        for folder in (os.path.join(self.base_dir, "app", "poe2stasher"),
+                       os.path.join(self.base_dir, "update_full")):
+            if os.path.isdir(folder):
+                shutil.rmtree(folder, ignore_errors=True)
+        if removed:
+            self.activity(f"Removed old files: {', '.join(removed)}", "info")
 
     # ============================================================== updates
     def check_updates(self, manual: bool = False) -> None:

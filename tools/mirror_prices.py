@@ -14,7 +14,7 @@ import urllib.request
 from urllib.error import HTTPError
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from poe2stasher.pricing import (BASE, EXCHANGE_TYPES, STASH_TYPES, USER_AGENT,  # noqa: E402
+from exilesledger.pricing import (BASE, EXCHANGE_TYPES, STASH_TYPES, USER_AGENT,  # noqa: E402
                                  league_slug, slim_exchange, slim_stash)
 
 GAP = 0.5  # seconds between requests, to be gentle with poe.ninja

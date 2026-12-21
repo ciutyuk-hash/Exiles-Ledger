@@ -1,10 +1,10 @@
 # Builds ExilesLedger.exe and publishes a GitHub release whenever VERSION in
-# poe2stasher/version.py changes on main (or when run by hand from the Actions tab).
+# exilesledger/version.py changes on main (or when run by hand from the Actions tab).
 name: Release
 on:
   push:
     branches: [main]
-    paths: ["poe2stasher/**", "main.py", "build.py", "requirements.txt", ".github/workflows/release.yml"]
+    paths: ["exilesledger/**", "main.py", "build.py", "requirements.txt", ".github/workflows/release.yml"]
   workflow_dispatch:
 permissions:
   contents: write
@@ -17,7 +17,7 @@ jobs:
         id: v
         shell: bash
         run: |
-          v=$(python -c "import re;print(re.search(r'VERSION\s*=\s*\"([^\"]+)\"', open('poe2stasher/version.py').read()).group(1))")
+          v=$(python -c "import re;print(re.search(r'VERSION\s*=\s*\"([^\"]+)\"', open('exilesledger/version.py').read()).group(1))")
           echo "version=$v" >> "$GITHUB_OUTPUT"
           if gh release view "v$v" >/dev/null 2>&1; then echo "exists=true" >> "$GITHUB_OUTPUT"; else echo "exists=false" >> "$GITHUB_OUTPUT"; fi
         env:
@@ -42,10 +42,9 @@ jobs:
             Download **ExilesLedger-windows.zip**, unzip it anywhere and run **ExilesLedger.exe**.
             It keeps itself up to date after that.
 
-            *The other files are used by the app's automatic updates - you don't need to download them.
-            (poe2stasher-code.zip is only there so copies older than 2.3.1 can still update.)*
+            *Not "Source code" - that's the program code for developers and has no .exe.
+            The other files are used by the app's automatic updates.*
           files: |
             release/ExilesLedger-windows.zip
             release/exilesledger-code.zip
-            release/poe2stasher-code.zip
             release/update.json

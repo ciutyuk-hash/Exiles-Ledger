@@ -1,7 +1,7 @@
 import json, os, sys, tempfile, unittest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from poe2stasher.parser import parse_item, lookup_keys, norm
-from poe2stasher.pricing import PriceBook, parse_exchange, parse_stash_items
+from exilesledger.parser import parse_item, lookup_keys, norm
+from exilesledger.pricing import PriceBook, parse_exchange, parse_stash_items
 
 CURRENCY = """Item Class: Stackable Currency\r\nRarity: Currency\r\nExalted Orb\r\n--------\r\nStack Size: 1,234/5,000\r\n--------\r\nAugments a Rare item with a new random modifier\r\n--------\r\nRight click this item then left click a rare item to apply it.\r\n"""
 UNIQUE = """Item Class: Rings
@@ -111,7 +111,7 @@ class PricingTests(unittest.TestCase):
             with open(pb._cache_path("L", kind, typ), "w") as f:
                 json.dump({"fetched_at": time.time(), "data": data}, f)
         # Everything else 404/unreachable -> must not crash on the cached one
-        import poe2stasher.pricing as pr
+        import exilesledger.pricing as pr
         orig = pr.urllib.request.urlopen
         def boom(*a, **k): raise OSError("offline")
         pr.urllib.request.urlopen = boom

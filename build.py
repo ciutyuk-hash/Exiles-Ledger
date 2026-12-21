@@ -6,8 +6,6 @@ Makes:
   dist/ExilesLedger/                 the app: ExilesLedger.exe + app/ (code) + data/ (copied if present)
   release/ExilesLedger-windows.zip   the whole app, for new users and for .exe updates
   release/exilesledger-code.zip     just the code, for normal auto-updates
-  release/poe2stasher-code.zip      the same file under its old name, so versions before 2.3.1
-                                    can still update (remove once everyone is on 2.3.1+)
   release/update.json               version info the app checks
 """
 import ast
@@ -20,7 +18,7 @@ import sys
 import zipfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-PKG = os.path.join(HERE, "poe2stasher")
+PKG = os.path.join(HERE, "exilesledger")
 DIST = os.path.join(HERE, "dist", "ExilesLedger")
 REL = os.path.join(HERE, "release")
 
@@ -49,7 +47,7 @@ def imports_used_by_app():
     import importlib.util
     out = []
     for m in sorted(mods):
-        if m.startswith(("poe2stasher", "__future__")):
+        if m.startswith(("exilesledger", "__future__")):
             continue
         try:
             if importlib.util.find_spec(m) is None:
@@ -60,18 +58,45 @@ def imports_used_by_app():
     return out
 
 
+LEGACY_SHIM = '''"""Left from older versions (PoE2 Stasher / Price Lens). An old .exe that is still
+around loads this; it just starts ExilesLedger.exe instead. Exile's Ledger deletes it later."""
+import os
+import subprocess
+import sys
+
+
+def main(**kwargs):
+    base = kwargs.get("base_dir") or os.path.dirname(os.path.abspath(sys.executable))
+    new = os.path.join(base, "ExilesLedger.exe" if os.name == "nt" else "ExilesLedger")
+    if os.path.exists(new) and os.path.normcase(os.path.abspath(sys.executable)) != os.path.normcase(new):
+        flags = 0x00000008 | 0x00000200 if os.name == "nt" else 0   # detached, new process group
+        subprocess.Popen([new], cwd=base, creationflags=flags, close_fds=True)
+    sys.exit(0)
+'''
+
+
+def write_legacy_shim(app_dir):
+    """Older installs run their old .exe once after the big update; point it at the new one."""
+    shim = os.path.join(app_dir, "poe2stasher")
+    if os.path.exists(shim):
+        shutil.rmtree(shim)
+    os.makedirs(shim)
+    open(os.path.join(shim, "__init__.py"), "w").close()
+    open(os.path.join(shim, "app.py"), "w").write(LEGACY_SHIM)
+
+
 def main():
     version, launcher = read_version()
     print(f"Building Exile's Ledger {version} (launcher {launcher})")
     icon = os.path.join(HERE, "assets", "chest.ico")
     if not os.path.exists(icon):
         sys.path.insert(0, HERE)
-        from poe2stasher.branding import write_ico
+        from exilesledger.branding import write_ico
         os.makedirs(os.path.dirname(icon), exist_ok=True)
         write_ico(icon)
 
     cmd = [sys.executable, "-m", "PyInstaller", "--noconfirm", "--clean", "--windowed",
-           "--name", "ExilesLedger", "--icon", icon, "--exclude-module", "poe2stasher",
+           "--name", "ExilesLedger", "--icon", icon, "--exclude-module", "exilesledger",
            "--distpath", os.path.join(HERE, "dist"), "--workpath", os.path.join(HERE, "build"),
            "--specpath", os.path.join(HERE, "build")]
     for m in imports_used_by_app():
@@ -80,11 +105,12 @@ def main():
     subprocess.check_call(cmd)
 
     # The app code lives next to the .exe so updates can replace it.
-    app_code = os.path.join(DIST, "app", "poe2stasher")
+    app_code = os.path.join(DIST, "app", "exilesledger")
     if os.path.exists(app_code):
         shutil.rmtree(app_code)
     shutil.copytree(PKG, app_code, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
     shutil.copy(os.path.join(HERE, "README.md"), DIST)
+    write_legacy_shim(os.path.join(DIST, "app"))
 
     # Release files
     if os.path.exists(REL):
@@ -104,7 +130,6 @@ def main():
             for f in files:
                 full = os.path.join(root, f)
                 z.write(full, os.path.relpath(full, os.path.dirname(app_code)))
-    shutil.copy(code_zip, os.path.join(REL, "poe2stasher-code.zip"))   # for versions before 2.3.1
     json.dump({"version": version, "launcher": launcher},
               open(os.path.join(REL, "update.json"), "w"))
 

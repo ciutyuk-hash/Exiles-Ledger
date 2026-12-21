@@ -3,7 +3,6 @@
 Every release on the GitHub repo carries:
   update.json                   {"version": "2.1.0", "launcher": 1}
   exilesledger-code.zip         just the app code (small) - used for most updates
-                                (versions before 2.3.1 look for poe2stasher-code.zip instead)
   ExilesLedger-windows.zip         the whole app with ExilesLedger.exe - used when the .exe itself changed
                                 (older releases called it PoE2Stasher-windows.zip)
 
@@ -29,7 +28,7 @@ CURRENT_LAUNCHER = LAUNCHER
 
 API = "https://api.github.com/repos/{repo}/releases/latest"
 UA = f"ExilesLedger/{VERSION}"
-CODE_ZIPS = ("exilesledger-code.zip", "poe2stasher-code.zip")
+CODE_ZIPS = ("exilesledger-code.zip",)
 FULL_ZIPS = ("ExilesLedger-windows.zip", "PriceLens-windows.zip", "PoE2Stasher-windows.zip")
 
 
@@ -104,20 +103,20 @@ def install_code(rel: Release, base_dir: str, progress=None) -> None:
     if not url:
         raise RuntimeError("this release has no code update zip")
     pending = os.path.join(base_dir, "update_pending")
-    tmp = tempfile.mkdtemp(prefix="stasher-upd-")
+    tmp = tempfile.mkdtemp(prefix="ledger-upd-")
     try:
         zpath = os.path.join(tmp, "code.zip")
         _download(url, zpath, progress)
         out = os.path.join(tmp, "unpacked")
         with zipfile.ZipFile(zpath) as z:
             _safe_extract(z, out)
-        src = os.path.join(out, "poe2stasher")
+        src = os.path.join(out, "exilesledger")
         if not os.path.exists(os.path.join(src, "app.py")):
             raise RuntimeError("update zip doesn't contain the app code")
         if os.path.exists(pending):
             shutil.rmtree(pending)
         os.makedirs(pending)
-        shutil.move(src, os.path.join(pending, "poe2stasher"))
+        shutil.move(src, os.path.join(pending, "exilesledger"))
         with open(os.path.join(pending, "version.txt"), "w") as f:
             f.write(rel.version)
     finally:
@@ -170,7 +169,7 @@ def restart(base_dir: str, full_src: str | None = None) -> None:
             f'rmdir /s /q "{os.path.join(base_dir, "update_full")}"',
         ]
     lines += [start, '(goto) 2>nul & del "%~f0"']
-    bat = os.path.join(tempfile.gettempdir(), f"stasher_restart_{pid}.bat")
+    bat = os.path.join(tempfile.gettempdir(), f"ledger_restart_{pid}.bat")
     with open(bat, "w") as f:
         f.write("\r\n".join(lines) + "\r\n")
     subprocess.Popen(["cmd", "/c", bat], creationflags=0x08000000)  # CREATE_NO_WINDOW

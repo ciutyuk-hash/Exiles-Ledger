@@ -2,8 +2,8 @@ import os, sys, tempfile, time, unittest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from test_core import EXCHANGE, UNIQUES, CURRENCY, UNIQUE
-from poe2stasher.parser import parse_item
-from poe2stasher.pricing import PriceBook, league_slug, slim_exchange, slim_stash
+from exilesledger.parser import parse_item
+from exilesledger.pricing import PriceBook, league_slug, slim_exchange, slim_stash
 
 
 class MirrorTests(unittest.TestCase):

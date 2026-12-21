@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ["tools/mirror_prices.py", "poe2stasher/pricing.py", ".github/workflows/prices.yml"]
+    paths: ["tools/mirror_prices.py", "exilesledger/pricing.py", ".github/workflows/prices.yml"]
 permissions:
   contents: write
 concurrency:

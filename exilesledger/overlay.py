@@ -24,7 +24,7 @@ from .icons import IconLibrary
 from .parser import norm
 from .scanner import Detection, Scanner, find_scale
 
-log = logging.getLogger("poe2stasher.overlay")
+log = logging.getLogger("exilesledger.overlay")
 
 KEY = "#010203"          # colour that becomes see-through
 HOTKEY = "F7"

@@ -7,7 +7,8 @@
 <p align="center"><b>See what everything in your Path of Exile 2 stash is worth, right on top of the game.</b></p>
 
 <p align="center">
-  <a href="https://github.com/ciutyuk-hash/Exiles-Ledger/releases/latest"><b>⬇ Download the latest version</b></a>
+  <a href="https://github.com/ciutyuk-hash/Exiles-Ledger/releases/latest/download/ExilesLedger-windows.zip"><b>⬇ Download Exile's Ledger for Windows</b></a>
+  <br><sub><a href="https://github.com/ciutyuk-hash/Exiles-Ledger/releases/latest">release notes</a></sub>
 </p>
 
 ---
@@ -46,8 +47,9 @@ clicking, no key presses, no reading the game's memory, no logging in to your ac
 
 ## Install
 
-1. Go to the [latest release](https://github.com/ciutyuk-hash/Exiles-Ledger/releases/latest)
-   and download **`ExilesLedger-windows.zip`**.
+1. Download **[ExilesLedger-windows.zip](https://github.com/ciutyuk-hash/Exiles-Ledger/releases/latest/download/ExilesLedger-windows.zip)**.
+   (On the releases page, don't pick "Source code": that's the program code for developers and
+   has no .exe.)
 2. Unzip it anywhere, for example `C:\Games\ExilesLedger`.
 3. Double-click **`ExilesLedger.exe`**.
 
@@ -138,7 +140,7 @@ python -m unittest discover tests
 uploads one small file per league to the `prices` release. If that copy is more than 3 hours
 old, the app asks poe.ninja directly instead.
 
-**Releasing:** bump `VERSION` in `poe2stasher/version.py` (and `LAUNCHER` if `main.py` or
+**Releasing:** bump `VERSION` in `exilesledger/version.py` (and `LAUNCHER` if `main.py` or
 the libraries changed) and push to `main`. GitHub Actions builds the .exe and publishes the
 release; every running copy picks it up.
 
