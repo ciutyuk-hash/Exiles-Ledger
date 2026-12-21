@@ -127,7 +127,7 @@ class App:
         row = tk.Frame(titles, bg=PANEL)
         row.pack(anchor="w")
         tk.Label(row, text="Exile's Ledger", bg=PANEL, fg=FG, font=(UI, 13, "bold")).pack(side="left")
-        tk.Label(row, text=f"v{VERSION} · for Path of Exile 2", bg=PANEL, fg=MUTED,
+        tk.Label(row, text=f"v{VERSION} beta · for Path of Exile 2", bg=PANEL, fg=MUTED,
                  font=(UI, 9)).pack(side="left", padx=6, pady=(4, 0))
         self.status = tk.Label(titles, text="● Starting…", bg=PANEL, fg=YELLOW, font=(UI, 10), anchor="w")
         self.status.pack(anchor="w")

@@ -39,6 +39,8 @@ jobs:
           name: Exile's Ledger ${{ steps.v.outputs.version }}
           target_commitish: ${{ github.sha }}
           body: |
+            **Beta – still in testing.** Please report problems in Issues (attach `data\exilesledger.log`).
+
             Download **ExilesLedger-windows.zip**, unzip it anywhere and run **ExilesLedger.exe**.
             It keeps itself up to date after that.
 

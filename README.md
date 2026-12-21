@@ -11,6 +11,11 @@
   <br><sub><a href="https://github.com/ciutyuk-hash/Exiles-Ledger/releases/latest">release notes</a></sub>
 </p>
 
+> [!WARNING]
+> **Beta – still in testing.** Things may not work yet on every setup. If something goes wrong,
+> please [open an issue](https://github.com/ciutyuk-hash/Exiles-Ledger/issues) and attach
+> `data\exilesledger.log`.
+
 ---
 
 Exile's Ledger is a small Windows app that puts a price tag on the items in your stash
