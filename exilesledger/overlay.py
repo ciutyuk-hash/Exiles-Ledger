@@ -443,7 +443,9 @@ class OverlayController:
             min_ex = 0.0
         tags = []
         for d in dets:
-            ex = overrides.get(norm(d.price.name), d.price.unit_ex)
+            # Always use today's price list, even for a tab remembered from before an update.
+            current = self.app.prices.price_name(d.price.name)
+            ex = overrides.get(norm(d.price.name), current.unit_ex if current else d.price.unit_ex)
             if ex is None or ex < min_ex:
                 continue
             tags.append((d.x, d.y, d.w, d.h, fmt_tag(ex, rate), tag_colour(ex, rate)))
@@ -584,7 +586,9 @@ class OverlayController:
             post(("ov_status", "Waiting for prices and item icons…"))
             time.sleep(1)
             return
-        key = self._scanner_key
+        # Remembered tabs depend only on how items are recognised (icon size, strictness),
+        # not on prices, so they survive the hourly price update.
+        key = (self.scale, self.thr)
         offset = (self.region[0], self.region[1])
 
         # Seen this exact tab before? Show its tags straight away.

@@ -1,5 +1,5 @@
 """Version info. Bump VERSION for every release."""
-VERSION = "3.0.0"
+VERSION = "3.0.1"
 
 # GitHub repo that releases are published to, e.g. "someone/some-repo". Empty = no auto-update.
 UPDATE_REPO = "ciutyuk-hash/Exiles-Ledger"
