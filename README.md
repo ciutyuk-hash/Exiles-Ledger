@@ -32,7 +32,8 @@ clicking, no key presses, no reading the game's memory, no logging in to your ac
 ## Features
 
 - **Prices on your stash tabs.** Currency, fragments, essences, omens, abyssal bones, runes,
-  soul cores, idols, uncut gems, catalysts, liquid emotions and uniques.
+  soul cores, idols, uncut gems, catalysts, liquid emotions and uniques
+  ([which tabs](#which-tabs-it-reads)).
 - **Knows the special tabs slot by slot.** Currency, Essences, Runes (all five sub-tabs), Abyss,
   Breach, Delirium and Verisium tabs have a fixed place for every item. The app recognises these tabs
   and checks each slot, so every item you have there gets its price in the right place, and empty
@@ -49,6 +50,25 @@ clicking, no key presses, no reading the game's memory, no logging in to your ac
 - **Light and private.** Everything runs on your PC. No account, no login, nothing about you
   is sent anywhere. The app only downloads prices and updates from this GitHub page and item
   pictures from poe.ninja.
+
+## Which tabs it reads
+
+| Tab | How it's read | What gets a price |
+|---|---|---|
+| **Currency** | Known slot by slot | Every currency item, shard and tier (plain, Greater, Perfect) |
+| **Essences** | Known slot by slot | Lesser, normal, Greater and Perfect essences, plus the special ones |
+| **Runes** (all 5 sub-tabs) | Known slot by slot | Runes, talismans, soul cores and idols |
+| **Abyss** | Known slot by slot | Abyssal bones and abyss omens |
+| **Breach** | Known slot by slot | Splinters, breachstones and catalysts |
+| **Delirium** | Known slot by slot | Liquid emotions and simulacrum splinters |
+| **Verisium** | Known slot by slot | Verisium, alloys and crests |
+| **Any other tab** (normal, premium, quad, fragments…) | Searched for item pictures | Currency, fragments, essences, omens, runes, soul cores, idols, uncut gems, catalysts, liquid emotions, abyssal bones and uniques |
+
+*Known slot by slot* means the app recognises the tab's fixed layout and checks each slot, so every
+item you have gets its price in its own slot and empty slots (the faded pictures) never do.
+
+**Not priced yet:** tablets, waystones, and rare or magic gear (their price depends on the mods).
+The same list is in the app under ⚙ → *Tabs it reads*.
 
 | Main window | Settings |
 |---|---|
