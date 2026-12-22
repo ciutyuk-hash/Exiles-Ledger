@@ -277,11 +277,11 @@ class App:
         except Exception:  # noqa: BLE001
             known = []
         if not known:
-            known = ["Currency", "Essences", "Runes", "Abyss", "Breach", "Delirium", "Verisium"]
+            known = ["Currency", "Essences", "Fragments", "Runes", "Abyss", "Breach", "Delirium", "Verisium"]
         # The five Runes sub-tabs read better as one entry.
         runes = [k for k in known if k.startswith(("Runes", "Soul Cores", "Idols"))]
         others = [k for k in known if k not in runes]
-        order = ["Currency", "Essences", "Abyss", "Breach", "Delirium", "Verisium"]
+        order = ["Currency", "Essences", "Fragments", "Abyss", "Breach", "Delirium", "Verisium"]
         others.sort(key=lambda k: order.index(k) if k in order else len(order))
         if runes:
             others.insert(min(2, len(others)), "Runes (all 5 sub-tabs, incl. Soul Cores and Idols)")

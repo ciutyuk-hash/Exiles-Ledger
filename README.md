@@ -42,8 +42,8 @@ clicking, no key presses, no reading the game's memory, no logging in to your ac
   again updates it rather than counting it twice. Drag the box anywhere; it stays where you put it.
 
   ![Stack values and the whole-stash box](docs/overlay-currency.png)
-- **Knows the special tabs slot by slot.** Currency, Essences, Runes (all five sub-tabs), Abyss,
-  Breach, Delirium and Verisium tabs have a fixed place for every item. The app recognises these tabs
+- **Knows the special tabs slot by slot.** Currency, Essences, Fragments, Runes (all five sub-tabs),
+  Abyss, Breach, Delirium and Verisium tabs have a fixed place for every item. The app recognises these tabs
   and checks each slot, so every item you have there gets its price in the right place, and empty
   slots (the faded pictures) never do.
 - **Fast tab switching.** Old prices disappear the moment you change tab, and a small notice
@@ -65,6 +65,7 @@ clicking, no key presses, no reading the game's memory, no logging in to your ac
 |---|---|---|
 | **Currency** | Known slot by slot | Every currency item, shard and tier (plain, Greater, Perfect) |
 | **Essences** | Known slot by slot | Lesser, normal, Greater and Perfect essences, plus the special ones |
+| **Fragments** | Known slot by slot | Fates, invitations, splinters and other fragments |
 | **Runes** (all 5 sub-tabs) | Known slot by slot | Runes, talismans, soul cores and idols |
 | **Abyss** | Known slot by slot | Abyssal bones and abyss omens |
 | **Breach** | Known slot by slot | Breach splinters and catalysts |

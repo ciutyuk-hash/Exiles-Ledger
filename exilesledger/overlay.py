@@ -437,7 +437,7 @@ class OverlayController:
         ttk.Button(prow, text="Put the box back", command=self._panel_reset).pack(side="left")
         self.known_var = tk.BooleanVar(value=s.get_setting("ov_known_only", "1") == "1")
         ttk.Checkbutton(use, text="Only price the special tabs (Currency, Essences, Runes, Abyss, Breach, "
-                                  "Delirium, Verisium)", variable=self.known_var,
+                                  "Delirium, Verisium, Fragments)", variable=self.known_var,
                         command=self._save_opts).grid(row=6, column=0, columnspan=4, sticky="w", pady=(4, 0))
         ttk.Label(use, style="Sub.TLabel", wraplength=500, justify="left", text=(
             "Recommended. With this off, every other tab is searched for item pictures too. That works "
