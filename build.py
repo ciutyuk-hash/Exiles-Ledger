@@ -1,10 +1,10 @@
-"""Build ExilesLedger.exe and the release files.
+"""Build Stashkeeper.exe and the release files.
 
     python build.py
 
 Makes:
-  dist/ExilesLedger/                 the app: ExilesLedger.exe + app/ (code) + data/ (copied if present)
-  release/ExilesLedger-windows.zip   the whole app, for new users and for .exe updates
+  dist/Stashkeeper/                  the app: Stashkeeper.exe + app/ (code) + data/ (copied if present)
+  release/Stashkeeper-windows.zip    the whole app, for new users and for .exe updates
   release/exilesledger-code.zip     just the code, for normal auto-updates
   release/update.json               version info the app checks
 """
@@ -19,7 +19,7 @@ import zipfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PKG = os.path.join(HERE, "exilesledger")
-DIST = os.path.join(HERE, "dist", "ExilesLedger")
+DIST = os.path.join(HERE, "dist", "Stashkeeper")
 REL = os.path.join(HERE, "release")
 
 
@@ -59,7 +59,7 @@ def imports_used_by_app():
 
 
 LEGACY_SHIM = '''"""Left from older versions (PoE2 Stasher / Price Lens). An old .exe that is still
-around loads this; it just starts ExilesLedger.exe instead. Exile's Ledger deletes it later."""
+around loads this; it just starts Stashkeeper.exe instead. Stashkeeper deletes it later."""
 import os
 import subprocess
 import sys
@@ -67,7 +67,7 @@ import sys
 
 def main(**kwargs):
     base = kwargs.get("base_dir") or os.path.dirname(os.path.abspath(sys.executable))
-    new = os.path.join(base, "ExilesLedger.exe" if os.name == "nt" else "ExilesLedger")
+    new = os.path.join(base, "Stashkeeper.exe" if os.name == "nt" else "Stashkeeper")
     if os.path.exists(new) and os.path.normcase(os.path.abspath(sys.executable)) != os.path.normcase(new):
         flags = 0x00000008 | 0x00000200 if os.name == "nt" else 0   # detached, new process group
         subprocess.Popen([new], cwd=base, creationflags=flags, close_fds=True)
@@ -87,7 +87,7 @@ def write_legacy_shim(app_dir):
 
 def main():
     version, launcher = read_version()
-    print(f"Building Exile's Ledger {version} (launcher {launcher})")
+    print(f"Building Stashkeeper {version} (launcher {launcher})")
     icon = os.path.join(HERE, "assets", "chest.ico")
     if not os.path.exists(icon):
         sys.path.insert(0, HERE)
@@ -96,7 +96,7 @@ def main():
         write_ico(icon)
 
     cmd = [sys.executable, "-m", "PyInstaller", "--noconfirm", "--clean", "--windowed",
-           "--name", "ExilesLedger", "--icon", icon, "--exclude-module", "exilesledger",
+           "--name", "Stashkeeper", "--icon", icon, "--exclude-module", "exilesledger",
            "--distpath", os.path.join(HERE, "dist"), "--workpath", os.path.join(HERE, "build"),
            "--specpath", os.path.join(HERE, "build")]
     for m in imports_used_by_app():
@@ -116,7 +116,8 @@ def main():
     if os.path.exists(REL):
         shutil.rmtree(REL)
     os.makedirs(REL)
-    with zipfile.ZipFile(os.path.join(REL, "ExilesLedger-windows.zip"), "w", zipfile.ZIP_DEFLATED) as z:
+    full_zip = os.path.join(REL, "Stashkeeper-windows.zip")
+    with zipfile.ZipFile(full_zip, "w", zipfile.ZIP_DEFLATED) as z:
         for root, _, files in os.walk(DIST):
             for f in files:
                 full = os.path.join(root, f)
@@ -124,6 +125,8 @@ def main():
                 if rel.split(os.sep)[1:2] == ["data"]:
                     continue        # never ship anyone's settings
                 z.write(full, rel)
+    # Versions before the rename look for the full update under its old name.
+    shutil.copyfile(full_zip, os.path.join(REL, "ExilesLedger-windows.zip"))
     code_zip = os.path.join(REL, "exilesledger-code.zip")
     with zipfile.ZipFile(code_zip, "w", zipfile.ZIP_DEFLATED) as z:
         for root, _, files in os.walk(app_code):

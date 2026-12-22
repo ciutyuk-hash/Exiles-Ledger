@@ -1,4 +1,4 @@
-"""Exile's Ledger - stash price overlay for Path of Exile 2."""
+"""Stashkeeper - stash price overlay for Path of Exile 2."""
 from __future__ import annotations
 
 import base64
@@ -59,7 +59,7 @@ class App:
         self._last_msg = None
         self._last_count = 1
 
-        root.title("Exile's Ledger")
+        root.title("Stashkeeper")
         root.configure(bg=BG)
         root.geometry(self.store.get_setting("geometry3") or "500x700")
         root.minsize(380, 300)
@@ -73,7 +73,7 @@ class App:
         winapi.dark_title_bar(root)
         root.protocol("WM_DELETE_WINDOW", self.on_close)
 
-        self.activity(f"Exile's Ledger {VERSION} started")
+        self.activity(f"Stashkeeper {VERSION} started")
         if applied:
             self.activity(f"Updated to version {applied}")
         if apply_error:
@@ -130,7 +130,7 @@ class App:
         titles.pack(side="left", fill="x", expand=True)
         row = tk.Frame(titles, bg=PANEL)
         row.pack(anchor="w")
-        tk.Label(row, text="Exile's Ledger", bg=PANEL, fg=FG, font=(UI, 13, "bold")).pack(side="left")
+        tk.Label(row, text="Stashkeeper", bg=PANEL, fg=FG, font=(UI, 13, "bold")).pack(side="left")
         tk.Label(row, text=f"v{VERSION} beta · for Path of Exile 2", bg=PANEL, fg=MUTED,
                  font=(UI, 9)).pack(side="left", padx=6, pady=(4, 0))
         self.status = tk.Label(titles, text="● Starting…", bg=PANEL, fg=YELLOW, font=(UI, 10), anchor="w")
@@ -220,7 +220,7 @@ class App:
     def _build_settings(self) -> None:
         self.settings = tk.Toplevel(self.root)
         self.settings.withdraw()
-        self.settings.title("Exile's Ledger - settings")
+        self.settings.title("Stashkeeper - settings")
         self.settings.configure(bg=PANEL)
         self.settings.protocol("WM_DELETE_WINDOW", self.settings.withdraw)
         if self._icon:
@@ -266,8 +266,8 @@ class App:
         about = ttk.Frame(page)
         about.pack(fill="x", pady=(10, 0))
         ttk.Label(about, style="Sub.TLabel", wraplength=520, justify="left", text=(
-            f"Exile's Ledger {VERSION} for Path of Exile 2 · github.com/{UPDATE_REPO or 'ciutyuk-hash/Exiles-Ledger'}\n"
-            "Prices and item pictures from poe.ninja. Exile's Ledger isn't affiliated with or endorsed by "
+            f"Stashkeeper {VERSION} for Path of Exile 2 · github.com/ciutyuk-hash/Stashkeeper\n"
+            "Prices and item pictures from poe.ninja. Stashkeeper isn't affiliated with or endorsed by "
             "Grinding Gear Games in any way. It only looks at your screen and never touches the game.")
                   ).pack(anchor="w")
         self.settings.update_idletasks()
@@ -472,7 +472,7 @@ class App:
                 post(("log", (f"Update {rel.version} available - downloading…", "info")))
                 if rel.needs_full:
                     if not updater.frozen():
-                        post(("log", (f"Version {rel.version} needs the new ExilesLedger.exe - "
+                        post(("log", (f"Version {rel.version} needs the new Stashkeeper.exe - "
                                       f"download it from github.com/{UPDATE_REPO}/releases", "warn")))
                         post(("update_done", "New .exe available on GitHub"))
                         return
@@ -535,11 +535,30 @@ def make_icon_photo(size: int):
         return None
 
 
+def _hand_over_to_new_exe(base: str) -> bool:
+    """The app was renamed (Exile's Ledger -> Stashkeeper). If the old ExilesLedger.exe (or a
+    shortcut to it) starts us while Stashkeeper.exe is there, start that one instead."""
+    if not updater.frozen():
+        return False
+    me = os.path.basename(sys.executable).lower()
+    new = os.path.join(base, "Stashkeeper.exe")
+    if me == "stashkeeper.exe" or not os.path.exists(new):
+        return False
+    try:
+        import subprocess
+        subprocess.Popen([new], cwd=base, creationflags=0x00000008 | 0x00000200, close_fds=True)
+        return True
+    except OSError:
+        return False
+
+
 def main(base_dir: str | None = None, launcher: int = 1, applied: str | None = None,
          apply_error: str | None = None) -> None:
-    winapi.make_dpi_aware()
-    winapi.set_app_id("ExilesLedger")
     base = base_dir or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    if _hand_over_to_new_exe(base):
+        return
+    winapi.make_dpi_aware()
+    winapi.set_app_id("Stashkeeper")
     data = os.path.join(base, "data")
     os.makedirs(data, exist_ok=True)
     updater.CURRENT_LAUNCHER = launcher

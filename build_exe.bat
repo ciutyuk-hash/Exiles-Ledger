@@ -7,6 +7,6 @@ echo Installing build tools (one time)...
 %PY% build.py
 if errorlevel 1 (echo. & echo Build failed - see the messages above. & pause & exit /b 1)
 echo.
-echo ExilesLedger.exe is in the dist\ExilesLedger folder.
-start "" "dist\ExilesLedger"
+echo Stashkeeper.exe is in the dist\Stashkeeper folder.
+start "" "dist\Stashkeeper"
 pause

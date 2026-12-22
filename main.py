@@ -1,13 +1,13 @@
-"""Exile's Ledger launcher.
+"""Stashkeeper launcher (the app was called Exile's Ledger before).
 
-Run with run.bat (Python) or as ExilesLedger.exe. Before loading the app it installs any
+Run with run.bat (Python) or as Stashkeeper.exe. Before loading the app it installs any
 update that was downloaded last time (the "update_pending" folder).
 """
 import os
 import shutil
 import sys
 
-LAUNCHER_VERSION = 2
+LAUNCHER_VERSION = 3
 
 
 def base_dir() -> str:

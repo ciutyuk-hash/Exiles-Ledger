@@ -783,7 +783,7 @@ class OverlayController:
     def set_enabled(self, on: bool, quiet: bool = False) -> None:
         if on and not (self.region and self.scale):
             self.on_var.set(False)
-            self.window.toast("Set up the stash area in Exile's Ledger first", TOAST_WARN, None, 3)
+            self.window.toast("Set up the stash area in Stashkeeper first", TOAST_WARN, None, 3)
             self.scan_label.config(text="Set up the stash area first (button above).")
             self._say("Set up the stash area first (⚙ settings)", "warn")
             return
@@ -1147,7 +1147,7 @@ class OverlayController:
             num, cur = fmt_value(ex, rate)
             tags.append((x + cell * (1 + i * 2), y + cell, cell, cell, num, tag_colour(ex, rate),
                          pics.get(cur, cur), ex >= rate))
-        tags.append((x + w // 2 - 80, y + h // 2, 160, 30, "Exile's Ledger overlay test", "#ffcf4a"))
+        tags.append((x + w // 2 - 80, y + h // 2, 160, 30, "Stashkeeper overlay test", "#ffcf4a"))
         self.window.show(tags)
         log.info("sample tags shown")
         info = []
