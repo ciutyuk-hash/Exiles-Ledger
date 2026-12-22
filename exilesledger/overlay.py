@@ -448,8 +448,12 @@ class OverlayController:
             self._scanner, self._scanner_key = sc, key
         return sc
 
-    def _known_tab(self, img, sc: Scanner, offset=(0, 0)):
-        """Prices for one of the special tabs whose slots we know, or None for any other tab."""
+    def _known_tab(self, img, sc: Scanner, offset=(0, 0), state=None, keep_tab=False):
+        """Prices for one of the special tabs whose slots we know, or None for any other tab.
+
+        keep_tab: the mouse is over the stash, so a tooltip may hide part of it. Stay with the
+        tab we last recognised instead of trying the full search (that made prices flicker).
+        """
         if self._layouts is None:
             try:
                 self._layouts = LayoutBook()
@@ -459,9 +463,14 @@ class OverlayController:
                 self._layouts = LayoutBook(folder="")
         try:
             found = self._layouts.match(img, self.scale)
+            last = state.get("tab") if state is not None else None
+            if found is None and keep_tab and last is not None:
+                found = last
+            if state is not None:
+                state["tab"] = found
             if found is None:
                 return None, None
-            dets = self._layouts.detect(img, sc, self.scale) or []
+            dets = self._layouts.detect(img, sc, self.scale, found) or []
         except Exception:  # noqa: BLE001
             log.exception("known-tab check failed")
             return None, None
@@ -684,7 +693,7 @@ class OverlayController:
         if hover:
             # Mouse resting on the stash: quietly refresh the tags (an item may have moved).
             t0 = time.time()
-            dets, _tab = self._known_tab(img, sc, offset)
+            dets, _tab = self._known_tab(img, sc, offset, state, keep_tab=True)
             if dets is None:
                 dets = sc.finish(sc.candidates(sc.prepare(img)), offset)
             log.info("quiet rescan (mouse over stash): %d items in %.2fs", len(dets), time.time() - t0)
@@ -694,7 +703,7 @@ class OverlayController:
             return
 
         t0 = time.time()
-        dets, tab = self._known_tab(img, sc, offset)
+        dets, tab = self._known_tab(img, sc, offset, state)
         if dets is not None:
             # A special tab we know slot by slot (Currency, Essences, Runes…): quick and exact.
             log.info("known tab %s: %d items in %.2fs: %s", tab, len(dets), time.time() - t0,

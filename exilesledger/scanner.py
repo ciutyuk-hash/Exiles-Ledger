@@ -94,7 +94,10 @@ class Scanner:
         # scale = screen pixels per poe.ninja picture pixel (108 px per inventory square).
         self.down = min(1.0, WORK_CELL / max(REF_CELL * scale, 1.0))
         self.templates: list[_Template] = []
+        self._icons = {}           # price name -> original picture, for the full-size check
+        self._full = {}            # price name -> (bgr, mask) at screen size, made when needed
         for price, icon in entries:
+            self._icons.setdefault(price.name, (price, icon))
             # Bring every picture to 108 px per square first: GGG's unique pictures use 47,
             # and a few poe.ninja ones 80, so one shared scale would make them the wrong size.
             cw, _ = icon_cells(getattr(price, "icon", "") or "")
@@ -192,6 +195,8 @@ class Scanner:
             img = cv2.resize(img, None, fx=self.down, fy=self.down, interpolation=cv2.INTER_AREA)
         H, W = img.shape[:2]
 
+        shortlist = {"list": []}
+
         def best_of(templates):
             best = None
             for t in templates:
@@ -207,8 +212,10 @@ class Scanner:
                 if cdist > MAX_COLOUR_DIFF:
                     continue
                 rank = float(v) - COLOUR_WEIGHT * cdist
+                shortlist["list"].append((rank, t))
                 if best is None or rank > best[0]:
                     best = (rank, t.price, float(v))
+            shortlist["list"].sort(key=lambda r: -r[0])
             return best
 
         found = None
@@ -219,7 +226,57 @@ class Scanner:
                              if not categories or t.price.category not in categories])
             if other is not None and (found is None or other[0] > found[0] + 0.05):
                 found = other
-        return (found[1], found[2]) if found else None
+        if found is None:
+            return None
+        # Several icons can look alike when shrunk (soul cores differ only in small details):
+        # compare the closest few again at full size, pixel by pixel and in colour.
+        close = shortlist.get("list", [])
+        if len(close) > 1:
+            best = self._refine(crop_bgr, [t for _, t in close if _ >= found[0] - 0.12][:6])
+            if best is not None:
+                return best
+        return (found[1], found[2])
+
+    def _full_template(self, price: Price):
+        hit = self._full.get(price.name)
+        if hit is None:
+            _, icon = self._icons.get(price.name, (None, None))
+            if icon is None:
+                return None
+            cw, _ = icon_cells(getattr(price, "icon", "") or "")
+            f = self.scale * (REF_CELL / max(icon.shape[1] / cw, 1.0))
+            t = _trim(icon)
+            if t is None:
+                return None
+            w, h = int(round(t.shape[1] * f)), int(round(t.shape[0] * f))
+            small = cv2.resize(t, (w, h), interpolation=cv2.INTER_AREA)
+            alpha = small[:, :, 3].astype(np.float32) / 255.0
+            bgr = (small[:, :, :3].astype(np.float32) * alpha[:, :, None]
+                   + SLOT_BG * (1 - alpha[:, :, None])).astype(np.uint8)
+            top = int(h * 0.40)
+            hit = (np.ascontiguousarray(bgr[top:]), (small[top:, :, 3] > 140))
+            self._full[price.name] = hit
+        return hit
+
+    def _refine(self, crop_bgr: np.ndarray, templates: list) -> tuple[Price, float] | None:
+        H, W = crop_bgr.shape[:2]
+        best = None
+        for t in templates:
+            ft = self._full_template(t.price)
+            if ft is None:
+                continue
+            bgr, sel = ft
+            th, tw = bgr.shape[:2]
+            if th > H or tw > W or sel.sum() < 30:
+                continue
+            res = np.nan_to_num(cv2.matchTemplate(crop_bgr, bgr, cv2.TM_CCOEFF_NORMED))
+            _, v, _, (x, y) = cv2.minMaxLoc(res)
+            patch = crop_bgr[y:y + th, x:x + tw][sel].astype(np.float32)
+            pix = float(np.abs(patch - bgr[sel].astype(np.float32)).mean()) / 255.0
+            rank = float(v) - 2.0 * pix
+            if best is None or rank > best[0]:
+                best = (rank, t.price, float(v))
+        return (best[1], best[2]) if best else None
 
     def candidates(self, prep: dict, templates: list[_Template] | None = None) -> list[tuple]:
         """Match many icons at once, spread over all CPU cores (OpenCV releases the GIL)."""

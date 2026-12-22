@@ -749,457 +749,533 @@
      43,
      28,
      63,
-     63
+     63,
+     "Lesser Essence of the Body"
     ],
     [
      115,
      28,
      63,
-     63
+     63,
+     "Essence of the Body"
     ],
     [
      187,
      28,
      63,
-     63
+     63,
+     "Greater Essence of the Body"
     ],
     [
      264,
      28,
      63,
-     63
+     63,
+     "Perfect Essence of the Body"
     ],
     [
      43,
      109,
      63,
-     63
+     63,
+     "Lesser Essence of the Mind"
     ],
     [
      115,
      109,
      63,
-     63
+     63,
+     "Essence of the Mind"
     ],
     [
      187,
      109,
      63,
-     63
+     63,
+     "Greater Essence of the Mind"
     ],
     [
      264,
      110,
      62,
-     62
+     62,
+     "Perfect Essence of the Mind"
     ],
     [
      43,
      190,
      63,
-     63
+     63,
+     "Lesser Essence of Enhancement"
     ],
     [
      115,
      190,
      63,
-     63
+     63,
+     "Essence of Enhancement"
     ],
     [
      187,
      190,
      63,
-     63
+     63,
+     "Greater Essence of Enhancement"
     ],
     [
      264,
      190,
      63,
-     63
+     63,
+     "Perfect Essence of Enhancement"
     ],
     [
      43,
      271,
      63,
-     63
+     63,
+     "Lesser Essence of Flames"
     ],
     [
      115,
      271,
      63,
-     63
+     63,
+     "Essence of Flames"
     ],
     [
      187,
      271,
      63,
-     63
+     63,
+     "Greater Essence of Flames"
     ],
     [
      264,
      271,
      63,
-     63
+     63,
+     "Perfect Essence of Flames"
     ],
     [
      43,
      352,
      63,
-     63
+     63,
+     "Lesser Essence of Insulation"
     ],
     [
      115,
      352,
      63,
-     63
+     63,
+     "Essence of Insulation"
     ],
     [
      187,
      352,
      63,
-     63
+     63,
+     "Greater Essence of Insulation"
     ],
     [
      264,
      352,
      63,
-     63
+     63,
+     "Perfect Essence of Insulation"
     ],
     [
      43,
      433,
      63,
-     63
+     63,
+     "Lesser Essence of Ice"
     ],
     [
      115,
      433,
      63,
-     63
+     63,
+     "Essence of Ice"
     ],
     [
      187,
      433,
      63,
-     63
+     63,
+     "Greater Essence of Ice"
     ],
     [
      264,
      433,
      63,
-     63
+     63,
+     "Perfect Essence of Ice"
     ],
     [
      43,
      514,
      63,
-     63
+     63,
+     "Lesser Essence of Thawing"
     ],
     [
      115,
      514,
      63,
-     63
+     63,
+     "Essence of Thawing"
     ],
     [
      187,
      514,
      63,
-     63
+     63,
+     "Greater Essence of Thawing"
     ],
     [
      264,
      514,
      63,
-     63
+     63,
+     "Perfect Essence of Thawing"
     ],
     [
      43,
      595,
      63,
-     63
+     63,
+     "Lesser Essence of Electricity"
     ],
     [
      115,
      595,
      63,
-     63
+     63,
+     "Essence of Electricity"
     ],
     [
      187,
      595,
      63,
-     63
+     63,
+     "Greater Essence of Electricity"
     ],
     [
      264,
      596,
      62,
-     62
+     62,
+     "Perfect Essence of Electricity"
     ],
     [
      43,
      676,
      63,
-     63
+     63,
+     "Lesser Essence of Grounding"
     ],
     [
      115,
      676,
      63,
-     63
+     63,
+     "Essence of Grounding"
     ],
     [
      187,
      676,
      63,
-     63
+     63,
+     "Greater Essence of Grounding"
     ],
     [
      264,
      676,
      63,
-     63
+     63,
+     "Perfect Essence of Grounding"
     ],
     [
      43,
      757,
      63,
-     63
+     63,
+     "Lesser Essence of Ruin"
     ],
     [
      115,
      757,
      63,
-     63
+     63,
+     "Essence of Ruin"
     ],
     [
      187,
      757,
      63,
-     63
+     63,
+     "Greater Essence of Ruin"
     ],
     [
      264,
      757,
      63,
-     63
+     63,
+     "Perfect Essence of Ruin"
     ],
     [
      524,
      28,
      63,
-     63
+     63,
+     "Lesser Essence of Command"
     ],
     [
      596,
      28,
      63,
-     63
+     63,
+     "Essence of Command"
     ],
     [
      668,
      28,
      63,
-     63
+     63,
+     "Greater Essence of Command"
     ],
     [
      744,
      28,
      63,
-     63
+     63,
+     "Perfect Essence of Command"
     ],
     [
      524,
      109,
      63,
-     63
+     63,
+     "Lesser Essence of Abrasion"
     ],
     [
      596,
      109,
      63,
-     63
+     63,
+     "Essence of Abrasion"
     ],
     [
      668,
      109,
      63,
-     63
+     63,
+     "Greater Essence of Abrasion"
     ],
     [
      744,
      109,
      63,
-     63
+     63,
+     "Perfect Essence of Abrasion"
     ],
     [
      524,
      190,
      63,
-     63
+     63,
+     "Lesser Essence of Sorcery"
     ],
     [
      596,
      190,
      63,
-     63
+     63,
+     "Essence of Sorcery"
     ],
     [
      668,
      190,
      63,
-     63
+     63,
+     "Greater Essence of Sorcery"
     ],
     [
      744,
      190,
      63,
-     63
+     63,
+     "Perfect Essence of Sorcery"
     ],
     [
      524,
      271,
      63,
-     63
+     63,
+     "Lesser Essence of Haste"
     ],
     [
      596,
      271,
      63,
-     63
+     63,
+     "Essence of Haste"
     ],
     [
      668,
      271,
      63,
-     63
+     63,
+     "Greater Essence of Haste"
     ],
     [
      744,
      271,
      63,
-     63
+     63,
+     "Perfect Essence of Haste"
     ],
     [
      524,
      352,
      63,
-     63
+     63,
+     "Lesser Essence of Alacrity"
     ],
     [
      596,
      352,
      63,
-     63
+     63,
+     "Essence of Alacrity"
     ],
     [
      668,
      352,
      63,
-     63
+     63,
+     "Greater Essence of Alacrity"
     ],
     [
      744,
      352,
      63,
-     63
+     63,
+     "Perfect Essence of Alacrity"
     ],
     [
      524,
      433,
      63,
-     63
+     63,
+     "Lesser Essence of Seeking"
     ],
     [
      596,
      433,
      63,
-     63
+     63,
+     "Essence of Seeking"
     ],
     [
      668,
      433,
      63,
-     63
+     63,
+     "Greater Essence of Seeking"
     ],
     [
      744,
      433,
      63,
-     63
+     63,
+     "Perfect Essence of Seeking"
     ],
     [
      524,
      514,
      63,
-     63
+     63,
+     "Lesser Essence of Battle"
     ],
     [
      596,
      514,
      63,
-     63
+     63,
+     "Essence of Battle"
     ],
     [
      668,
      514,
      63,
-     63
+     63,
+     "Greater Essence of Battle"
     ],
     [
      744,
      514,
      63,
-     63
+     63,
+     "Perfect Essence of Battle"
     ],
     [
      524,
      595,
      63,
-     63
+     63,
+     "Lesser Essence of the Infinite"
     ],
     [
      596,
      595,
      63,
-     63
+     63,
+     "Essence of the Infinite"
     ],
     [
      668,
      595,
      63,
-     63
+     63,
+     "Greater Essence of the Infinite"
     ],
     [
      744,
      595,
      63,
-     63
+     63,
+     "Perfect Essence of the Infinite"
     ],
     [
      524,
      676,
      63,
-     63
+     63,
+     "Lesser Essence of Opulence"
     ],
     [
      596,
      676,
      63,
-     63
+     63,
+     "Essence of Opulence"
     ],
     [
      668,
      676,
      63,
-     63
+     63,
+     "Greater Essence of Opulence"
     ],
     [
      744,
      676,
      63,
-     63
+     63,
+     "Perfect Essence of Opulence"
     ],
     [
      360,

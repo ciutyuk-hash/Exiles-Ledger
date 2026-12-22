@@ -158,9 +158,13 @@ class LayoutBook:
         v = cv2.cvtColor(sub[hh:-hh, ww:-ww], cv2.COLOR_BGR2HSV)[:, :, 2]
         return float(np.percentile(v, 95)) >= BRIGHT
 
-    def detect(self, frame: np.ndarray, scanner: Scanner, scale: float):
-        """Prices for a known tab, or None when the tab is not one we know."""
-        found = self.match(frame, scale)
+    def detect(self, frame: np.ndarray, scanner: Scanner, scale: float, found=None):
+        """Prices for a known tab, or None when the tab is not one we know.
+
+        found: a match from earlier (e.g. while a tooltip hides part of the tab).
+        """
+        if found is None:
+            found = self.match(frame, scale)
         if found is None:
             return None
         lay = found[0]
@@ -176,9 +180,10 @@ class LayoutBook:
             if hit is None:
                 continue
             price, score = hit
-            # Some tiers share one picture (Orb, Greater Orb, Perfect Orb): the slot decides.
+            # Each of these slots only ever holds one item. Pictures that differ only in a tier
+            # mark or a shade (Orb / Greater Orb, Lesser / Greater essence) are settled by the slot.
             meant = by_name.get(lay.items.get(i, ""))
-            if meant is not None and meant.icon == price.icon:
+            if meant is not None and (meant.icon == price.icon or meant.category == price.category):
                 price = meant
             out.append(Detection(x=x, y=y, w=w, h=h, price=price, score=score))
         return out
