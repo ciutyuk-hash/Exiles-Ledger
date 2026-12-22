@@ -1,0 +1,47 @@
+import unittest
+
+import cv2
+import numpy as np
+
+from exilesledger.stacks import _digits, read_count
+from exilesledger.stash_total import StashBook
+
+
+def slot_with_number(text: str, size: int = 70) -> np.ndarray:
+    """A dark slot with the game's digits (from the saved digit pictures) in the top-left."""
+    slot = np.full((size, size, 3), (60, 20, 30), np.uint8)
+    dh, dw = int(size * 0.22), int(size * 0.13)
+    x = 4
+    for ch in text:
+        g = cv2.resize(_digits()[int(ch)], (dw, dh), interpolation=cv2.INTER_LINEAR) > 0.5
+        slot[3:3 + dh, x:x + dw][g] = (235, 235, 235)
+        x += dw + 2
+    return slot
+
+
+class StackTests(unittest.TestCase):
+    def test_reads_numbers(self):
+        for text in ("1", "7", "42", "169", "8695"):
+            self.assertEqual(read_count(slot_with_number(text)), int(text), text)
+
+    def test_no_number(self):
+        self.assertIsNone(read_count(np.full((70, 70, 3), (60, 20, 30), np.uint8)))
+
+
+class StashTotalTests(unittest.TestCase):
+    def test_tabs_add_up_and_same_tab_is_not_counted_twice(self):
+        book = StashBook()
+        prices = {"Chaos Orb": 2.0, "Divine Orb": 300.0}
+        book.record("currency", "Currency", None, [("Chaos Orb", 10), ("Divine Orb", 1)])
+        look = np.full((64, 64), 40, np.uint8)
+        book.record(None, None, look, [("Chaos Orb", 5)])
+        book.record(None, None, look + 2, [("Chaos Orb", 6)])     # same tab, one more orb
+        sm = book.summary(prices.get)
+        self.assertEqual(sm["count"], 2)
+        self.assertAlmostEqual(sm["total"], 10 * 2 + 300 + 6 * 2)
+        self.assertEqual(sm["biggest"][0][0], "Divine Orb")
+        self.assertEqual([b for b in sm["biggest"] if b[0] == "Chaos Orb"][0][1], 16)
+
+
+if __name__ == "__main__":
+    unittest.main()

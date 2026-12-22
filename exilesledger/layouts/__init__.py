@@ -17,6 +17,7 @@ import cv2
 import numpy as np
 
 from ..scanner import Detection, Scanner
+from ..stacks import read_count
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 QUARTER = 0.25           # tabs are recognised on quarter-size grey pictures
@@ -185,5 +186,6 @@ class LayoutBook:
             meant = by_name.get(lay.items.get(i, ""))
             if meant is not None and (meant.icon == price.icon or meant.category == price.category):
                 price = meant
-            out.append(Detection(x=x, y=y, w=w, h=h, price=price, score=score))
+            count = read_count(frame[y:y + h, x:x + w]) or 1
+            out.append(Detection(x=x, y=y, w=w, h=h, price=price, score=score, count=count))
         return out

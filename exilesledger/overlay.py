@@ -24,6 +24,8 @@ from .icons import IconLibrary
 from .parser import norm
 from .layouts import LayoutBook
 from .scanner import DEFAULT_THRESHOLD, Detection, Scanner, find_scale
+from .stacks import read_count, slot_around
+from .stash_total import StashBook
 
 log = logging.getLogger("exilesledger.overlay")
 
@@ -31,6 +33,10 @@ KEY = "#010203"          # colour that becomes see-through
 HOTKEY = "F7"
 _MSS = getattr(mss, "MSS", None) or mss.mss
 TAG_FONT = ("Segoe UI", 8, "bold")
+PANEL_FONT = ("Segoe UI", 9)
+PANEL_BOLD = ("Segoe UI", 9, "bold")
+PANEL_BIG = ("Segoe UI", 20, "bold")
+GOLD = "#ffcf4a"
 TOAST_FONT = ("Segoe UI", 11, "bold")
 TOAST_BUSY, TOAST_OK, TOAST_OFF, TOAST_WARN = "#c8d6e5", "#7ee081", "#9a9a9a", "#ffcf4a"
 
@@ -48,6 +54,22 @@ def fmt_tag(ex: float, ex_per_div: float | None) -> str:
     if ex < 0.01:
         return "<0.01 ex"
     return f"{ex:.2f} ex"
+
+
+def fmt_value(ex: float, ex_per_div: float | None) -> tuple[str, str]:
+    """(number, unit) for a label: divines from one divine up, exalted orbs below that."""
+    if ex_per_div and ex >= ex_per_div:
+        d = ex / ex_per_div
+        return (f"{d:,.0f}" if d >= 100 else f"{d:.1f}" if d < 10 else f"{d:.0f}"), "div"
+    if ex >= 100:
+        return f"{ex:,.0f}", "ex"
+    if ex >= 10:
+        return f"{ex:.0f}", "ex"
+    if ex >= 1:
+        return f"{ex:.1f}", "ex"
+    if ex < 0.01:
+        return "<0.01", "ex"
+    return f"{ex:.2f}", "ex"
 
 
 def tag_colour(ex: float, ex_per_div: float | None) -> str:
@@ -106,27 +128,74 @@ class OverlayWindow:
         except tk.TclError:
             log.exception("styling overlay window failed")
 
-    def show(self, tags: list[tuple[int, int, int, int, str, str]]) -> None:
+    def show(self, tags: list[tuple]) -> None:
+        """tags: (x, y, w, h, text, colour[, unit picture or unit text, gold line])."""
         c = self.canvas
         c.delete("price")
-        for x, y, w, h, text, colour in tags:
+        for tag in tags:
+            x, y, w, h, text, colour = tag[:6]
+            pic = tag[6] if len(tag) > 6 else None
+            line = tag[7] if len(tag) > 7 else False
+            label = text if pic is None or not isinstance(pic, str) else f"{text} {pic}"
+            img = pic if pic is not None and not isinstance(pic, str) else None
+            pw = img.width() + 2 if img is not None else 0
             if self.excluded:
-                # Bottom-right corner: the game draws nothing there.
-                t = c.create_text(x + w - 1 - self.vx, y + h - self.vy, text=text, anchor="se",
-                                  fill=colour, font=TAG_FONT, tags="price")
+                # A strip along the bottom of the slot, like the game's own labels.
+                cx, by = x + w / 2 - self.vx, y + h - 1 - self.vy
+                t = c.create_text(cx - pw / 2, by, text=label, anchor="s", fill=colour,
+                                  font=TAG_FONT, tags="price")
             else:
                 # Our tags would show up in our own screenshots, so keep them in the top band
                 # of the icon, which the matcher ignores.
-                t = c.create_text(x + w - 1 - self.vx, y + 1 - self.vy, text=text, anchor="ne",
+                t = c.create_text(x + w - 1 - pw - self.vx, y + 1 - self.vy, text=label, anchor="ne",
                                   fill=colour, font=TAG_FONT, tags="price")
             x0, y0, x1, y1 = c.bbox(t)
-            r = c.create_rectangle(x0 - 2, y0, x1 + 1, y1 - 1, fill="#0d0d0d", outline="#3a3a3a",
+            r = c.create_rectangle(x0 - 3, y0, x1 + pw + 2, y1 - 1, fill="#0d0d0d", outline="#3a3a3a",
                                    tags="price")
             c.tag_raise(t, r)
+            if img is not None:
+                c.create_image(x1 + 1, (y0 + y1) / 2, image=img, anchor="w", tags="price")
+            if line:
+                c.create_rectangle(x0 - 3, y1 - 1, x1 + pw + 2, y1 + 1, fill=GOLD, outline="", tags="price")
+        self._update()
+
+    def panel(self, region, rows: list[tuple] | None) -> None:
+        """The whole-stash box beside the stash. rows: (left text, right text, colour, font)."""
+        c = self.canvas
+        c.delete("panel")
+        if rows and region:
+            x, y, w, h = region
+            width = 250
+            sw = self.root.winfo_screenwidth()
+            px = x + w + 14
+            if px + width > self.vx + sw:
+                px = x - width - 14
+            if px < self.vx:
+                px = x + w - width - 6
+            px -= self.vx
+            py = y - self.vy
+            bg = c.create_rectangle(px, py, px + width, py + 1, fill="#101010", outline="#4a4030",
+                                    tags="panel")
+            cy = py + 10
+            for left, right, colour, font in rows:
+                if left == "---":
+                    c.create_line(px + 10, cy + 3, px + width - 10, cy + 3, fill="#3a3a3a", tags="panel")
+                    cy += 9
+                    continue
+                a = c.create_text(px + 12, cy, text=left, anchor="nw", fill=colour, font=font,
+                                  width=width - 90 if right else width - 24, tags="panel")
+                b0 = c.bbox(a)
+                hgt = b0[3] - b0[1]
+                if right:
+                    c.create_text(px + width - 12, cy, text=right, anchor="ne", fill=colour, font=font,
+                                  tags="panel")
+                cy += hgt + 2
+            c.coords(bg, px, py, px + width, cy + 8)
         self._update()
 
     def clear(self) -> None:
         self.canvas.delete("price")
+        self.canvas.delete("panel")
         self._update()
 
     def toast(self, text: str | None, colour: str = "#e6e6e6", region=None,
@@ -242,6 +311,9 @@ class OverlayController:
         self._scanner: Scanner | None = None
         self._scanner_key = None
         self._layouts = None
+        self.stash = StashBook(self.store)
+        self._overrides = {}
+        self._unit_pics = None
         self._lock = threading.Lock()
         self._worker_started = False
 
@@ -277,7 +349,7 @@ class OverlayController:
         ttk.Checkbutton(use, text=f"Show prices on my stash (hotkey {HOTKEY} in game)", variable=self.on_var,
                         command=lambda: self.set_enabled(self.on_var.get())).grid(row=0, column=0, columnspan=4,
                                                                                     sticky="w")
-        ttk.Label(use, text="Hide items worth less than").grid(row=1, column=0, sticky="w", pady=4)
+        ttk.Label(use, text="Hide stacks worth less than").grid(row=1, column=0, sticky="w", pady=4)
         self.min_var = tk.StringVar(value=s.get_setting("ov_min_ex", "0"))
         e = ttk.Entry(use, textvariable=self.min_var, width=7)
         e.grid(row=1, column=1, sticky="w")
@@ -296,6 +368,19 @@ class OverlayController:
         self.game_only = tk.BooleanVar(value=s.get_setting("ov_game_only", "1") == "1")
         ttk.Checkbutton(use, text="Only while the PoE2 window is active", variable=self.game_only,
                         command=self._save_opts).grid(row=3, column=0, columnspan=4, sticky="w", pady=(4, 0))
+        ttk.Label(use, text="Gold line under stacks worth").grid(row=4, column=0, sticky="w", pady=4)
+        self.hl_var = tk.StringVar(value=s.get_setting("ov_highlight_div", "1"))
+        e = ttk.Entry(use, textvariable=self.hl_var, width=7)
+        e.grid(row=4, column=1, sticky="w")
+        e.bind("<FocusOut>", lambda ev: self._save_opts())
+        e.bind("<Return>", lambda ev: self._save_opts())
+        ttk.Label(use, text="div or more").grid(row=4, column=2, columnspan=2, sticky="w")
+        self.panel_var = tk.BooleanVar(value=s.get_setting("ov_panel", "1") == "1")
+        prow = ttk.Frame(use)
+        prow.grid(row=5, column=0, columnspan=4, sticky="w", pady=(2, 0))
+        ttk.Checkbutton(prow, text="Show the whole-stash value next to the stash", variable=self.panel_var,
+                        command=self._save_opts).pack(side="left")
+        ttk.Button(prow, text="Reset stash total", command=self._reset_stash).pack(side="left", padx=8)
         self._thr_moved(save=False)
         self.thr = round(self.thr_var.get(), 2)          # plain copies the worker thread can read
         self.only_game = bool(self.game_only.get())
@@ -307,8 +392,9 @@ class OverlayController:
         self.icon_label = ttk.Label(info, style="Sub.TLabel")
         self.icon_label.pack(anchor="w")
         self.hint = ttk.Label(info, style="Sub.TLabel", wraplength=520, justify="left", text=(
-            "Tags show the price of ONE item (one orb, one essence…), not the whole stack. "
-            "Gold = worth a Divine or more. Items poe.ninja doesn't price (rares, most bases) get no tag. "
+            "Each label shows what the whole stack is worth (the app reads the stack size). "
+            "Gold text = a Divine or more; a gold line marks stacks above your limit. Items poe.ninja doesn't "
+            "price (rares, most bases) get no label. The box beside the stash adds up every tab you've opened. "
             "A small notice above your stash says when it's checking prices and when they're ready."))
         self.hint.pack(anchor="w", pady=(6, 0))
 
@@ -325,6 +411,22 @@ class OverlayController:
             self.store.set_setting("ov_min_ex", self.min_var.get() or "0")
         except ValueError:
             self.min_var.set(self.store.get_setting("ov_min_ex", "0"))
+        try:
+            float(self.hl_var.get() or 0)
+            self.store.set_setting("ov_highlight_div", self.hl_var.get() or "0")
+        except ValueError:
+            self.hl_var.set(self.store.get_setting("ov_highlight_div", "1"))
+        self.store.set_setting("ov_panel", "1" if self.panel_var.get() else "0")
+        if self.enabled:
+            self._draw(self._last_dets, keep=True)
+
+    def _reset_stash(self):
+        if messagebox.askyesno("Reset stash total", "Forget the value of every tab you've opened?\n"
+                               "The total builds up again as you open your tabs."):
+            self.stash.reset()
+            self._say("Stash total reset - open your tabs to build it up again", "info")
+            if self.enabled:
+                self._draw(self._last_dets, keep=True)
         self.only_game = bool(self.game_only.get())
         self.store.set_setting("ov_game_only", "1" if self.only_game else "0")
 
@@ -352,6 +454,10 @@ class OverlayController:
             n = len(dets)
             self.scan_label.config(text=f"Last scan: {n} priced item(s) recognised in {secs:.1f}s"
                                         f" · {time.strftime('%H:%M:%S')}")
+        elif kind == "ov_tab":
+            layout_id, name, thumb, items = payload
+            self.stash.record(layout_id, name, thumb, items)
+            self._draw(self._last_dets, keep=True)
         elif kind == "ov_clear":
             self._last_dets = []
             self.window.clear()
@@ -366,6 +472,7 @@ class OverlayController:
             if self.enabled or not text:
                 self.window.toast(text, colour, self.region, secs)
         elif kind == "ov_inactive":
+            self._last_dets = []
             self.window.clear()
             self.window.toast(None)
         elif kind == "ov_icons":
@@ -448,6 +555,17 @@ class OverlayController:
             self._scanner, self._scanner_key = sc, key
         return sc
 
+    @staticmethod
+    def _with_counts(img, dets: list[Detection], offset=(0, 0)) -> list[Detection]:
+        """Read the stack size of each item found by the normal search."""
+        ox, oy = offset
+        for d in dets:
+            try:
+                d.count = read_count(slot_around(img, d.x - ox, d.y - oy, d.w, d.h)) or 1
+            except Exception:  # noqa: BLE001
+                d.count = 1
+        return dets
+
     def _known_tab(self, img, sc: Scanner, offset=(0, 0), state=None, keep_tab=False):
         """Prices for one of the special tabs whose slots we know, or None for any other tab.
 
@@ -475,7 +593,37 @@ class OverlayController:
             log.exception("known-tab check failed")
             return None, None
         ox, oy = offset
-        return [Detection(d.x + ox, d.y + oy, d.w, d.h, d.price, d.score) for d in dets], found[0].name
+        return [Detection(d.x + ox, d.y + oy, d.w, d.h, d.price, d.score, d.count) for d in dets], found[0].name
+
+    def _unit_ex(self, name: str):
+        """Today's price of one item, with the user's own overrides."""
+        overrides = self._overrides
+        if norm(name) in overrides:
+            return overrides[norm(name)]
+        current = self.app.prices.price_name(name)
+        return current.unit_ex if current else None
+
+    def _pictures(self):
+        """Small divine and exalted orb pictures for the labels (made once, on the Tk thread)."""
+        if self._unit_pics is not None:
+            return self._unit_pics
+        pics = {}
+        for unit, name in (("div", "Divine Orb"), ("ex", "Exalted Orb")):
+            p = self.app.prices.price_name(name)
+            icon = self.icons.load(p.icon) if p and p.icon and self.icons.have(p.icon) else None
+            if icon is None:
+                continue
+            size = 13
+            small = cv2.resize(icon, (size, size), interpolation=cv2.INTER_AREA)
+            if small.shape[2] == 4:      # flatten onto the label background
+                a = small[:, :, 3:4].astype(np.float32) / 255
+                small = (small[:, :, :3] * a + np.array([13, 13, 13]) * (1 - a)).astype(np.uint8)
+            ok, png = cv2.imencode(".png", small)
+            if ok:
+                pics[unit] = tk.PhotoImage(data=base64.b64encode(png.tobytes()))
+        if len(pics) == 2:
+            self._unit_pics = pics
+        return pics
 
     def _draw(self, dets: list[Detection], keep: bool = False) -> None:
         if not self.enabled:
@@ -485,26 +633,63 @@ class OverlayController:
             self._hidden_area = None
         area = self._hidden_area
         rate = self.app.prices.ex_per_div
-        overrides = self.store.overrides(self.app.league) if self.app.league else {}
+        self._overrides = self.store.overrides(self.app.league) if self.app.league else {}
         try:
             min_ex = float(self.min_var.get() or 0)
         except ValueError:
             min_ex = 0.0
+        try:
+            line_ex = float(self.hl_var.get() or 0) * (rate or 0)
+        except ValueError:
+            line_ex = 0.0
+        pics = self._pictures()
         tags = []
         for d in dets:
             if area and not (d.x + d.w < area[0] or d.x > area[2] or d.y + d.h < area[1] or d.y > area[3]):
                 continue        # under a tooltip
             # Always use today's price list, even for a tab remembered from before an update.
-            current = self.app.prices.price_name(d.price.name)
-            ex = overrides.get(norm(d.price.name), current.unit_ex if current else d.price.unit_ex)
+            unit = self._unit_ex(d.price.name)
+            if unit is None:
+                unit = d.price.unit_ex
+            ex = unit * max(1, d.count)
             if ex is None or ex < min_ex:
                 continue
-            tags.append((d.x, d.y, d.w, d.h, fmt_tag(ex, rate), tag_colour(ex, rate)))
+            num, cur = fmt_value(ex, rate)
+            tags.append((d.x, d.y, d.w, d.h, num, tag_colour(ex, rate), pics.get(cur, cur),
+                         bool(line_ex) and ex >= line_ex))
         log.debug("draw: %d detections -> %d tags", len(dets), len(tags))
         if tags:
             self.window.show(tags)
         else:
-            self.window.clear()
+            self.window.canvas.delete("price")
+        self._draw_panel(bool(dets))
+
+    def _draw_panel(self, stash_open: bool) -> None:
+        if not (stash_open and self.panel_var.get() and self.stash.tabs and self.region):
+            self.window.panel(None, None)
+            return
+        rate = self.app.prices.ex_per_div
+
+        def val(ex):
+            num, cur = fmt_value(ex, rate)
+            return f"{num} {cur}"
+        sm = self.stash.summary(self._unit_ex)
+        rows = [("WHOLE STASH", "", "#9a9a9a", PANEL_BOLD),
+                (val(sm["total"]), "", GOLD, PANEL_BIG),
+                (f"{sm['count']} tab{'s' if sm['count'] != 1 else ''} opened so far", "", "#9a9a9a", PANEL_FONT)]
+        if sm["current"]:
+            rows += [("---", "", "", None), (f"This tab: {sm['current'][0]}", val(sm["current"][1]), "#e6e6e6",
+                                             PANEL_BOLD)]
+        rows += [("---", "", "", None), ("TABS", "", "#9a9a9a", PANEL_BOLD)]
+        for name, value, cur in sm["tabs"][:8]:
+            rows.append((("▸ " if cur else "") + name, val(value), GOLD if cur else "#d0d0d0", PANEL_FONT))
+        if len(sm["tabs"]) > 8:
+            rows.append((f"and {len(sm['tabs']) - 8} more", "", "#9a9a9a", PANEL_FONT))
+        if sm["biggest"]:
+            rows += [("---", "", "", None), ("BIGGEST STACKS", "", "#9a9a9a", PANEL_BOLD)]
+            for name, count, value in sm["biggest"]:
+                rows.append((f"{count} × {name}", val(value), "#d0d0d0", PANEL_FONT))
+        self.window.panel(self.region, rows)
 
     def set_enabled(self, on: bool, quiet: bool = False) -> None:
         if on and not (self.region and self.scale):
@@ -595,6 +780,17 @@ class OverlayController:
     def _diff(a, b) -> float:
         return 999.0 if a is None or b is None else float(np.abs(a - b).mean())
 
+    @staticmethod
+    def _report_tab(post, state, thumb, dets) -> None:
+        """Tell the stash total what this tab holds (special tabs by name, others by look)."""
+        found = state.get("tab")
+        lay = found[0] if found else None
+        if lay is None and len(dets) < 2:
+            return          # probably not a stash tab at all (stash closed, a menu…)
+        items = [(d.price.name, d.count) for d in dets]
+        post(("ov_tab", (lay.id if lay else None, lay.name if lay else None,
+                         None if lay else thumb.astype(np.uint8), items)))
+
     def _hide(self, post, state) -> None:
         if state["showing"]:
             post(("ov_clear", None))
@@ -678,9 +874,12 @@ class OverlayController:
         offset = (self.region[0], self.region[1])
 
         # Seen this exact tab before? Show its tags straight away.
-        for c_thumb, c_key, c_dets in state["cache"]:
+        for c_thumb, c_key, c_dets, c_tab in state["cache"]:
             if c_key == key and self._diff(thumb, c_thumb) < 2.0:
+                state["tab"] = c_tab
                 post(("ov_dets", (c_dets, 0.0)))
+                if not hover:
+                    self._report_tab(post, state, thumb, c_dets)
                 state["shown"], state["showing"] = thumb, bool(c_dets)
                 state["hover_hidden"] = False
                 if hover:
@@ -695,7 +894,7 @@ class OverlayController:
             t0 = time.time()
             dets, _tab = self._known_tab(img, sc, offset, state, keep_tab=True)
             if dets is None:
-                dets = sc.finish(sc.candidates(sc.prepare(img)), offset)
+                dets = self._with_counts(img, sc.finish(sc.candidates(sc.prepare(img)), offset), offset)
             log.info("quiet rescan (mouse over stash): %d items in %.2fs", len(dets), time.time() - t0)
             post(("ov_dets", (dets, time.time() - t0)))
             state["shown"], state["showing"] = thumb, bool(dets)
@@ -709,8 +908,9 @@ class OverlayController:
             log.info("known tab %s: %d items in %.2fs: %s", tab, len(dets), time.time() - t0,
                      ", ".join(d.price.name for d in dets[:10]))
             post(("ov_dets", (dets, time.time() - t0)))
+            self._report_tab(post, state, thumb, dets)
             state["shown"], state["showing"] = thumb, bool(dets)
-            state["cache"].append((thumb, key, dets))
+            state["cache"].append((thumb, key, dets, state.get("tab")))
             self._done_toast(post, state, len(dets) if len(dets) >= 2 or state["busy_toast"] else 0)
             if len(dets) >= 2:
                 post(("ov_log", (f"{tab} tab: priced {len(dets)} items in {time.time() - t0:.1f}s", "ok")))
@@ -723,7 +923,7 @@ class OverlayController:
         first = [t for t in sc.templates if t.price.category in likely_cats]
         rest = [t for t in sc.templates if t.price.category not in likely_cats]
         cands = sc.candidates(prep, first)
-        dets = sc.finish(cands, offset)
+        dets = self._with_counts(img, sc.finish(cands, offset), offset)
         if dets:
             post(("ov_dets", (dets, time.time() - t0)))
             state["showing"] = True
@@ -736,12 +936,13 @@ class OverlayController:
             state["prev"] = None
             return
         cands += sc.candidates(prep, rest)
-        dets = sc.finish(cands, offset)
+        dets = self._with_counts(img, sc.finish(cands, offset), offset)
         log.info("scan: %d likely + %d other icons, %.2fs + %.2fs, %d items: %s", len(first), len(rest),
                  t1 - t0, time.time() - t1, len(dets), ", ".join(d.price.name for d in dets[:10]))
         post(("ov_dets", (dets, time.time() - t0)))
+        self._report_tab(post, state, thumb, dets)
         state["shown"], state["showing"] = thumb, bool(dets)
-        state["cache"].append((thumb, key, dets))
+        state["cache"].append((thumb, key, dets, state.get("tab")))
         self._done_toast(post, state, len(dets) if len(dets) >= 2 or state["busy_toast"] else 0)
         if len(dets) >= 2:
             post(("ov_log", (f"Priced {len(dets)} items in {time.time() - t0:.1f}s", "ok")))
@@ -824,10 +1025,13 @@ class OverlayController:
         x, y, w, h = self.region
         cell = max(30, int(min(w, h) / 12))
         rate = self.app.prices.ex_per_div or 300
-        samples = [(0.5, "#8a8a8a"), (4.2, "#c8d6e5"), (35, "#ffffff"), (rate * 1.6, "#ffcf4a")]
+        samples = [0.5, 4.2, 35, rate * 1.6]
+        pics = self._pictures()
         tags = []
-        for i, (ex, col) in enumerate(samples):
-            tags.append((x + cell * (1 + i * 2), y + cell, cell, cell, fmt_tag(ex, rate), col))
+        for i, ex in enumerate(samples):
+            num, cur = fmt_value(ex, rate)
+            tags.append((x + cell * (1 + i * 2), y + cell, cell, cell, num, tag_colour(ex, rate),
+                         pics.get(cur, cur), ex >= rate))
         tags.append((x + w // 2 - 80, y + h // 2, 160, 30, "Exile's Ledger overlay test", "#ffcf4a"))
         self.window.show(tags)
         log.info("sample tags shown")
@@ -859,7 +1063,7 @@ class OverlayController:
             t0 = time.time()
             dets, tab = self._known_tab(img, sc) if sc else (None, None)
             if dets is None:
-                dets = sc.scan(img, (0, 0)) if sc else []
+                dets = self._with_counts(img, sc.scan(img, (0, 0))) if sc else []
             else:
                 self.app.events.put(("ov_log", (f"Test scan: this is the {tab} tab (known layout)", "info")))
             self.app.events.put(("ov_preview", (img, dets, time.time() - t0)))

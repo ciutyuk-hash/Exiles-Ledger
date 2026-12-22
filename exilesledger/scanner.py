@@ -33,6 +33,7 @@ class Detection:
     h: int
     price: Price
     score: float
+    count: int = 1          # stack size read from the slot (1 when there is no number)
 
 
 @dataclass

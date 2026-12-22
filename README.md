@@ -34,6 +34,14 @@ clicking, no key presses, no reading the game's memory, no logging in to your ac
 - **Prices on your stash tabs.** Currency, fragments, essences, omens, abyssal bones, runes,
   soul cores, idols, uncut gems, catalysts, liquid emotions and uniques
   ([which tabs](#which-tabs-it-reads)).
+- **Whole stacks, not single items.** The app reads each stack's size, so every label shows what the
+  whole stack is worth, with a small divine or exalted picture. A gold line marks stacks worth more
+  than your limit (1 divine to start with).
+- **Whole-stash value.** A box beside the stash adds up every tab you've opened: the total, each
+  tab's value and your biggest stacks. It is saved, so it builds up over time, and opening a tab
+  again updates it rather than counting it twice.
+
+  ![Stack values and the whole-stash box](docs/overlay-currency.png)
 - **Knows the special tabs slot by slot.** Currency, Essences, Runes (all five sub-tabs), Abyss,
   Breach, Delirium and Verisium tabs have a fixed place for every item. The app recognises these tabs
   and checks each slot, so every item you have there gets its price in the right place, and empty
