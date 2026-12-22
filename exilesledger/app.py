@@ -256,6 +256,9 @@ class App:
             self.activity("Overlay packages missing - start the app with run.bat", "err")
         else:
             self.overlay = OverlayController(self, ov, self.data_dir)
+        tabs = ttk.LabelFrame(page, text="Tabs it reads", padding=8)
+        tabs.pack(fill="x", pady=(10, 0))
+        ttk.Label(tabs, wraplength=520, justify="left", text=self._tabs_text()).pack(anchor="w")
         about = ttk.Frame(page)
         about.pack(fill="x", pady=(10, 0))
         ttk.Label(about, style="Sub.TLabel", wraplength=520, justify="left", text=(
@@ -265,6 +268,29 @@ class App:
                   ).pack(anchor="w")
         self.settings.update_idletasks()
         winapi.dark_title_bar(self.settings)
+
+    @staticmethod
+    def _tabs_text() -> str:
+        try:
+            from .layouts import LayoutBook
+            known = [l.name for l in LayoutBook().layouts]
+        except Exception:  # noqa: BLE001
+            known = []
+        if not known:
+            known = ["Currency", "Essences", "Runes", "Abyss", "Breach", "Delirium", "Verisium"]
+        # The five Runes sub-tabs read better as one entry.
+        runes = [k for k in known if k.startswith(("Runes", "Soul Cores", "Idols"))]
+        others = [k for k in known if k not in runes]
+        order = ["Currency", "Essences", "Abyss", "Breach", "Delirium", "Verisium"]
+        others.sort(key=lambda k: order.index(k) if k in order else len(order))
+        if runes:
+            others.insert(min(2, len(others)), "Runes (all 5 sub-tabs, incl. Soul Cores and Idols)")
+        return ("Known slot by slot - every item you have gets its price in its own slot, "
+                "and empty slots never do:\n   " + ", ".join(others) + ".\n\n"
+                "Any other tab (normal, premium, quad, fragments…) is searched for item pictures: "
+                "currency, fragments, essences, omens, runes, soul cores, idols, uncut gems, "
+                "catalysts, liquid emotions, abyssal bones and uniques.\n\n"
+                "Not priced yet: tablets, waystones, and rare or magic gear (their price depends on the mods).")
 
     def open_settings(self) -> None:
         s = self.settings
