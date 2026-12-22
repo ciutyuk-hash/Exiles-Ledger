@@ -27,7 +27,7 @@ Path of Exile 2 has no stash API, so Stashkeeper works the way you do: it **look
 screen** and recognises items by their icons. It never touches the game itself: no
 clicking, no key presses, no reading the game's memory, no logging in to your account.
 
-![Price tags on an Abyss stash tab](docs/overlay-abyss.png)
+![Price tags on an Abyss stash tab](docs/overlay-abyss-glow.png)
 
 ## Features
 
@@ -42,7 +42,7 @@ clicking, no key presses, no reading the game's memory, no logging in to your ac
   again updates it rather than counting it twice. Drag the box anywhere; it stays where you put it. Take items out or put
   them in and the total updates as soon as your mouse leaves the stash.
 
-  ![Stack values and the whole-stash box](docs/overlay-currency.png)
+  ![Stack values and the whole-stash box](docs/overlay-currency-glow.png)
 - **Knows the special tabs slot by slot.** Currency, Essences, Fragments, Runes (all five sub-tabs),
   Abyss, Breach, Delirium and Verisium tabs have a fixed place for every item. The app recognises these tabs
   and checks each slot, so every item you have there gets its price in the right place, and empty
