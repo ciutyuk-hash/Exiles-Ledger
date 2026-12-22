@@ -67,7 +67,7 @@ clicking, no key presses, no reading the game's memory, no logging in to your ac
 *Known slot by slot* means the app recognises the tab's fixed layout and checks each slot, so every
 item you have gets its price in its own slot and empty slots (the faded pictures) never do.
 
-**Not priced yet:** tablets, waystones, and rare or magic gear (their price depends on the mods).
+**Not priced:** tablets (the tablet tab is skipped), waystones, and rare or magic gear (their price depends on the mods).
 The same list is in the app under ⚙ → *Tabs it reads*.
 
 | Main window | Settings |

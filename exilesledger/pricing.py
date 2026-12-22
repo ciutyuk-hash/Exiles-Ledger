@@ -36,6 +36,9 @@ STASH_TYPES = [
     "UniqueWeapons", "UniqueArmours", "UniqueAccessories", "UniqueFlasks", "UniqueCharms",
     "UniqueJewels", "UniqueSanctumRelics", "UniqueTablets", "PrecursorTablets",
 ]
+# The price mirror keeps every type, but the app leaves these out: tablets aren't priced.
+APP_SKIP = {"UniqueTablets", "PrecursorTablets"}
+APP_STASH_TYPES = [t for t in STASH_TYPES if t not in APP_SKIP]
 
 
 @dataclass
@@ -163,7 +166,7 @@ class PriceBook:
         uniques: dict[str, list[Price]] = {}
         ex_per_div = None
         q = urllib.parse.quote(league)
-        total = len(EXCHANGE_TYPES) + len(STASH_TYPES)
+        total = len(EXCHANGE_TYPES) + len(APP_STASH_TYPES)
         n = 0
         bundle = self._mirror_file(f"prices-{league_slug(league)}.json", force)
         if not (isinstance(bundle, dict) and time.time() - bundle.get("updated", 0) < MIRROR_MAX_AGE):
@@ -188,7 +191,7 @@ class PriceBook:
             rate = parse_exchange(data, typ, general)
             if typ == "Currency" and rate:
                 ex_per_div = rate
-        for typ in STASH_TYPES:
+        for typ in APP_STASH_TYPES:
             n += 1
             if progress:
                 progress(n, total, typ)

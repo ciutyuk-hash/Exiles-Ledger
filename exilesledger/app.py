@@ -290,7 +290,7 @@ class App:
                 "Any other tab (normal, premium, quad, fragments…) is searched for item pictures: "
                 "currency, fragments, essences, omens, runes, soul cores, idols, uncut gems, "
                 "catalysts, liquid emotions, abyssal bones and uniques.\n\n"
-                "Not priced yet: tablets, waystones, and rare or magic gear (their price depends on the mods).")
+                "Not priced: waystones, and rare or magic gear (their price depends on the mods).")
 
     def open_settings(self) -> None:
         s = self.settings
@@ -507,8 +507,7 @@ class App:
 def pretty_type(typ: str) -> str:
     names = {"UncutGems": "uncut gems", "LineageSupportGems": "lineage gems", "SoulCores": "soul cores",
              "Ritual": "omens", "Delirium": "liquid emotions", "Breach": "catalysts",
-             "Abyss": "abyssal bones", "UniqueSanctumRelics": "unique relics",
-             "PrecursorTablets": "precursor tablets"}
+             "Abyss": "abyssal bones", "UniqueSanctumRelics": "unique relics"}
     if typ in names:
         return names[typ]
     if typ.startswith("Unique"):
