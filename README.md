@@ -166,9 +166,10 @@ policies can change, so like every PoE tool, **use it at your own risk**.
 
 ## Updates
 
-The app checks this page for a new version when it starts and every 6 hours, downloads it,
-and restarts itself to install it when you're not in the game. *⚙ → Check now* checks
-straight away.
+Every time you start the app it checks this page for a new version, and if there is one it
+installs it straight away (the app restarts once, within a few seconds). While it's running it
+checks again every 6 hours and installs then only when you're not in the game.
+*⚙ → Check now* checks straight away.
 
 ## For developers
 

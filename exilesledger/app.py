@@ -19,6 +19,7 @@ from .store import Store
 from .version import UPDATE_REPO, VERSION
 
 UPDATE_EVERY = 6 * 3600
+STARTUP_WINDOW = 120   # seconds after start in which an update is installed straight away
 POLL_MS = 100
 log = logging.getLogger("exilesledger")
 
@@ -85,7 +86,10 @@ class App:
         threading.Thread(target=self._bg_leagues, daemon=True).start()
         self.root.after(POLL_MS, self.poll)
         self.root.after(300, self._tick_status)
-        self.root.after(3000, self.check_updates)
+        # Look for an update straight away every time the app starts; one found now is
+        # installed at once (the app has only just opened, so restarting disturbs nothing).
+        self.started_at = time.time()
+        self.root.after(500, self.check_updates)
         self.root.after(15000, self._remove_old_files)
 
     # ================================================================= look
@@ -380,7 +384,14 @@ class App:
             version, full_src = payload
             self.pending_restart = full_src or ""
             self.update_label.config(text=f"Version {version} downloaded - installs on restart")
-            self.activity(f"Update {version} downloaded - restarting when you're not in the game", "info")
+            tried = self.store.get_setting("startup_update_tried")
+            if time.time() - getattr(self, "started_at", 0) < STARTUP_WINDOW and tried != version:
+                # Only once per version, so a broken update can't restart the app over and over.
+                self.store.set_setting("startup_update_tried", version)
+                self.activity(f"Update {version} downloaded - installing now", "info")
+                self.root.after(300, self._restart_for_update)
+            else:
+                self.activity(f"Update {version} downloaded - restarting when you're not in the game", "info")
         elif kind == "update_done":
             self.update_busy = False
             if payload:
