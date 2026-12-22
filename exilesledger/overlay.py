@@ -37,6 +37,7 @@ PANEL_FONT = ("Segoe UI", 9)
 PANEL_BOLD = ("Segoe UI", 9, "bold")
 PANEL_BIG = ("Segoe UI", 20, "bold")
 GOLD = "#ffcf4a"
+GLOW = ("#ffcf4a", "#d9ac3a", "#a07d27", "#6b5319", "#3d300f")   # slot edge outwards
 MIN_SLOT_COLOUR = 0.10   # stash items show their slot colour round the edge (real ones: 0.17+)
 SAME_PATCH = 8.0    # biggest grey change in any ~slot-sized patch that still counts as "no change"
 TOAST_FONT = ("Segoe UI", 11, "bold")
@@ -159,7 +160,10 @@ class OverlayWindow:
             if img is not None:
                 c.create_image(x1 + 1, (y0 + y1) / 2, image=img, anchor="w", tags="price")
             if line:
-                c.create_rectangle(x0 - 3, y1 - 1, x1 + pw + 2, y1 + 1, fill=GOLD, outline="", tags="price")
+                # A gold glow round the whole slot: bright on the edge, fading outwards.
+                sx0, sy0, sx1, sy1 = x - self.vx, y - self.vy, x + w - self.vx, y + h - self.vy
+                for k, col in enumerate(GLOW):
+                    c.create_rectangle(sx0 - k, sy0 - k, sx1 + k, sy1 + k, outline=col, width=1, tags="price")
         self._update()
 
     def clear(self) -> None:
@@ -421,7 +425,7 @@ class OverlayController:
         self.game_only = tk.BooleanVar(value=s.get_setting("ov_game_only", "1") == "1")
         ttk.Checkbutton(use, text="Only while the PoE2 window is active", variable=self.game_only,
                         command=self._save_opts).grid(row=3, column=0, columnspan=4, sticky="w", pady=(4, 0))
-        ttk.Label(use, text="Gold line under stacks worth").grid(row=4, column=0, sticky="w", pady=4)
+        ttk.Label(use, text="Gold glow round stacks worth").grid(row=4, column=0, sticky="w", pady=4)
         self.hl_var = tk.StringVar(value=s.get_setting("ov_highlight_div", "1"))
         e = ttk.Entry(use, textvariable=self.hl_var, width=7)
         e.grid(row=4, column=1, sticky="w")
@@ -456,7 +460,7 @@ class OverlayController:
         self.icon_label.pack(anchor="w")
         self.hint = ttk.Label(info, style="Sub.TLabel", wraplength=520, justify="left", text=(
             "Each label shows what the whole stack is worth (the app reads the stack size). "
-            "Gold text = a Divine or more; a gold line marks stacks above your limit. Items poe.ninja doesn't "
+            "Gold text = a Divine or more; a gold glow round the slot marks stacks above your limit. Items poe.ninja doesn't "
             "price (rares, most bases) get no label. The box beside the stash adds up every tab you've opened. "
             "A small notice above your stash says when it's checking prices and when they're ready."))
         self.hint.pack(anchor="w", pady=(6, 0))
