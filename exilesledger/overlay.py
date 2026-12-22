@@ -22,6 +22,7 @@ import numpy as np
 from . import winapi
 from .icons import IconLibrary
 from .parser import norm
+from .layouts import LayoutBook
 from .scanner import DEFAULT_THRESHOLD, Detection, Scanner, find_scale
 
 log = logging.getLogger("exilesledger.overlay")
@@ -240,6 +241,7 @@ class OverlayController:
         self.busy = False
         self._scanner: Scanner | None = None
         self._scanner_key = None
+        self._layouts = None
         self._lock = threading.Lock()
         self._worker_started = False
 
@@ -445,6 +447,26 @@ class OverlayController:
         with self._lock:
             self._scanner, self._scanner_key = sc, key
         return sc
+
+    def _known_tab(self, img, sc: Scanner, offset=(0, 0)):
+        """Prices for one of the special tabs whose slots we know, or None for any other tab."""
+        if self._layouts is None:
+            try:
+                self._layouts = LayoutBook()
+                log.info("tab layouts: %s", ", ".join(l.name for l in self._layouts.layouts))
+            except Exception:  # noqa: BLE001
+                log.exception("could not load tab layouts")
+                self._layouts = LayoutBook(folder="")
+        try:
+            found = self._layouts.match(img, self.scale)
+            if found is None:
+                return None, None
+            dets = self._layouts.detect(img, sc, self.scale) or []
+        except Exception:  # noqa: BLE001
+            log.exception("known-tab check failed")
+            return None, None
+        ox, oy = offset
+        return [Detection(d.x + ox, d.y + oy, d.w, d.h, d.price, d.score) for d in dets], found[0].name
 
     def _draw(self, dets: list[Detection], keep: bool = False) -> None:
         if not self.enabled:
@@ -662,7 +684,9 @@ class OverlayController:
         if hover:
             # Mouse resting on the stash: quietly refresh the tags (an item may have moved).
             t0 = time.time()
-            dets = sc.finish(sc.candidates(sc.prepare(img)), offset)
+            dets, _tab = self._known_tab(img, sc, offset)
+            if dets is None:
+                dets = sc.finish(sc.candidates(sc.prepare(img)), offset)
             log.info("quiet rescan (mouse over stash): %d items in %.2fs", len(dets), time.time() - t0)
             post(("ov_dets", (dets, time.time() - t0)))
             state["shown"], state["showing"] = thumb, bool(dets)
@@ -670,6 +694,21 @@ class OverlayController:
             return
 
         t0 = time.time()
+        dets, tab = self._known_tab(img, sc, offset)
+        if dets is not None:
+            # A special tab we know slot by slot (Currency, Essences, Runes…): quick and exact.
+            log.info("known tab %s: %d items in %.2fs: %s", tab, len(dets), time.time() - t0,
+                     ", ".join(d.price.name for d in dets[:10]))
+            post(("ov_dets", (dets, time.time() - t0)))
+            state["shown"], state["showing"] = thumb, bool(dets)
+            state["cache"].append((thumb, key, dets))
+            self._done_toast(post, state, len(dets) if len(dets) >= 2 or state["busy_toast"] else 0)
+            if len(dets) >= 2:
+                post(("ov_log", (f"{tab} tab: priced {len(dets)} items in {time.time() - t0:.1f}s", "ok")))
+            if dets:
+                state["recent"].append({d.price.category for d in dets})
+            state["idle_until"] = time.time()
+            return
         prep = sc.prepare(img)
         likely_cats = {"Currency"} | {c for cats in state["recent"] for c in cats}
         first = [t for t in sc.templates if t.price.category in likely_cats]
@@ -809,7 +848,11 @@ class OverlayController:
             self.app.events.put(("ov_restore", None))
             sc = self._get_scanner()
             t0 = time.time()
-            dets = sc.scan(img, (0, 0)) if sc else []
+            dets, tab = self._known_tab(img, sc) if sc else (None, None)
+            if dets is None:
+                dets = sc.scan(img, (0, 0)) if sc else []
+            else:
+                self.app.events.put(("ov_log", (f"Test scan: this is the {tab} tab (known layout)", "info")))
             self.app.events.put(("ov_preview", (img, dets, time.time() - t0)))
         threading.Thread(target=work, daemon=True).start()
 

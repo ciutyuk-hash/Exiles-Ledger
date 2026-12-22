@@ -180,6 +180,47 @@ class Scanner:
             out.append((rank, int(x), int(y) - t.top, tw, t.full_h, t, float(res[y, x])))
         return out
 
+    def identify(self, crop_bgr: np.ndarray, categories: set | None = None,
+                 min_score: float = 0.55) -> tuple[Price, float] | None:
+        """Name the one item inside a stash slot (the crop is the slot plus a small margin).
+
+        We already know something is there, so a lower score is enough; colour still decides
+        between icons of the same shape.
+        """
+        img = crop_bgr
+        if self.down < 1.0:
+            img = cv2.resize(img, None, fx=self.down, fy=self.down, interpolation=cv2.INTER_AREA)
+        H, W = img.shape[:2]
+
+        def best_of(templates):
+            best = None
+            for t in templates:
+                th, tw = t.bgr.shape[:2]
+                if th > H or tw > W:
+                    continue
+                res = np.nan_to_num(cv2.matchTemplate(img, t.bgr, cv2.TM_CCOEFF_NORMED))
+                _, v, _, (x, y) = cv2.minMaxLoc(res)
+                if v < min_score:
+                    continue
+                pb = img[y:y + th, x:x + tw][t.mask.astype(bool)].astype(np.float32).mean(axis=0)
+                cdist = float(np.abs(pb - t.mean_bgr).mean()) / 255.0
+                if cdist > MAX_COLOUR_DIFF:
+                    continue
+                rank = float(v) - COLOUR_WEIGHT * cdist
+                if best is None or rank > best[0]:
+                    best = (rank, t.price, float(v))
+            return best
+
+        found = None
+        if categories:
+            found = best_of([t for t in self.templates if t.price.category in categories])
+        if found is None or found[2] < 0.7:
+            other = best_of([t for t in self.templates
+                             if not categories or t.price.category not in categories])
+            if other is not None and (found is None or other[0] > found[0] + 0.05):
+                found = other
+        return (found[1], found[2]) if found else None
+
     def candidates(self, prep: dict, templates: list[_Template] | None = None) -> list[tuple]:
         """Match many icons at once, spread over all CPU cores (OpenCV releases the GIL)."""
         templates = self.templates if templates is None else templates

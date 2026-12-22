@@ -33,6 +33,10 @@ clicking, no key presses, no reading the game's memory, no logging in to your ac
 
 - **Prices on your stash tabs.** Currency, fragments, essences, omens, abyssal bones, runes,
   soul cores, idols, uncut gems, catalysts, liquid emotions and uniques.
+- **Knows the special tabs slot by slot.** Currency, Essences, Runes (all five sub-tabs), Abyss,
+  Breach, Delirium and Verisium tabs have a fixed place for every item. The app recognises these tabs
+  and checks each slot, so every item you have there gets its price in the right place, and empty
+  slots (the faded pictures) never do.
 - **Fast tab switching.** Old prices disappear the moment you change tab, and a small notice
   says *Checking prices…* and then *Prices ready*. Tabs you've already opened show their
   prices instantly.
