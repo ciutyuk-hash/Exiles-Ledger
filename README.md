@@ -59,8 +59,8 @@ clicking, no key presses, no reading the game's memory, no logging in to your ac
 | **Essences** | Known slot by slot | Lesser, normal, Greater and Perfect essences, plus the special ones |
 | **Runes** (all 5 sub-tabs) | Known slot by slot | Runes, talismans, soul cores and idols |
 | **Abyss** | Known slot by slot | Abyssal bones and abyss omens |
-| **Breach** | Known slot by slot | Splinters, breachstones and catalysts |
-| **Delirium** | Known slot by slot | Liquid emotions and simulacrum splinters |
+| **Breach** | Known slot by slot | Breach splinters and catalysts |
+| **Delirium** | Known slot by slot | Liquid emotions |
 | **Verisium** | Known slot by slot | Verisium, alloys and crests |
 | **Any other tab** (normal, premium, quad, fragments…) | Searched for item pictures | Currency, fragments, essences, omens, runes, soul cores, idols, uncut gems, catalysts, liquid emotions, abyssal bones and uniques |
 
