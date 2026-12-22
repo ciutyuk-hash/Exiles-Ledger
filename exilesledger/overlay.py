@@ -22,7 +22,7 @@ import numpy as np
 from . import winapi
 from .icons import IconLibrary
 from .parser import norm
-from .layouts import LayoutBook
+from .layouts import LayoutBook, slot_colour_share
 from .scanner import DEFAULT_THRESHOLD, Detection, Scanner, find_scale
 from .stacks import read_count, slot_around
 from .stash_total import StashBook
@@ -37,6 +37,7 @@ PANEL_FONT = ("Segoe UI", 9)
 PANEL_BOLD = ("Segoe UI", 9, "bold")
 PANEL_BIG = ("Segoe UI", 20, "bold")
 GOLD = "#ffcf4a"
+MIN_SLOT_COLOUR = 0.10   # stash items show their slot colour round the edge (real ones: 0.17+)
 SAME_PATCH = 8.0    # biggest grey change in any ~slot-sized patch that still counts as "no change"
 TOAST_FONT = ("Segoe UI", 11, "bold")
 TOAST_BUSY, TOAST_OK, TOAST_OFF, TOAST_WARN = "#c8d6e5", "#7ee081", "#9a9a9a", "#ffcf4a"
@@ -868,10 +869,16 @@ class OverlayController:
         return 999.0 if a is None or b is None else float(np.abs(a - b).mean())
 
     @staticmethod
-    def _report_tab(post, state, thumb, dets) -> None:
+    def _report_tab(post, state, thumb, dets, img=None, offset=(0, 0)) -> None:
         """Tell the stash total what this tab holds (special tabs by name, others by look)."""
         found = state.get("tab")
         lay = found[0] if found else None
+        if lay is None and img is not None:
+            # Only items sitting in stash slots count; a stray match on the game world,
+            # a menu or a shop doesn't belong in your stash total.
+            ox, oy = offset
+            dets = [d for d in dets
+                    if slot_colour_share(slot_around(img, d.x - ox, d.y - oy, d.w, d.h)) >= MIN_SLOT_COLOUR]
         if lay is None and len(dets) < 2:
             return          # probably not a stash tab at all (stash closed, a menu…)
         items = [(d.price.name, d.count) for d in dets]
@@ -966,7 +973,7 @@ class OverlayController:
                 state["tab"] = c_tab
                 post(("ov_dets", (c_dets, 0.0)))
                 if not hover:
-                    self._report_tab(post, state, thumb, c_dets)
+                    self._report_tab(post, state, thumb, c_dets, img, offset)
                 state["shown"], state["showing"] = thumb, bool(c_dets)
                 state["hover_hidden"] = False
                 if hover:
@@ -995,7 +1002,7 @@ class OverlayController:
             log.info("known tab %s: %d items in %.2fs: %s", tab, len(dets), time.time() - t0,
                      ", ".join(d.price.name for d in dets[:10]))
             post(("ov_dets", (dets, time.time() - t0)))
-            self._report_tab(post, state, thumb, dets)
+            self._report_tab(post, state, thumb, dets, img, offset)
             state["shown"], state["showing"] = thumb, bool(dets)
             state["cache"].append((thumb, key, dets, state.get("tab")))
             self._done_toast(post, state, len(dets) if len(dets) >= 2 or state["busy_toast"] else 0)
@@ -1027,7 +1034,7 @@ class OverlayController:
         log.info("scan: %d likely + %d other icons, %.2fs + %.2fs, %d items: %s", len(first), len(rest),
                  t1 - t0, time.time() - t1, len(dets), ", ".join(d.price.name for d in dets[:10]))
         post(("ov_dets", (dets, time.time() - t0)))
-        self._report_tab(post, state, thumb, dets)
+        self._report_tab(post, state, thumb, dets, img, offset)
         state["shown"], state["showing"] = thumb, bool(dets)
         state["cache"].append((thumb, key, dets, state.get("tab")))
         self._done_toast(post, state, len(dets) if len(dets) >= 2 or state["busy_toast"] else 0)

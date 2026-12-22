@@ -46,6 +46,17 @@ def navy_mask(img: np.ndarray) -> np.ndarray:
     return ((b > r + 12) & (b > g + 5) & (b < 110) & (b > 25)).astype(np.uint8)
 
 
+def slot_colour_share(sub: np.ndarray) -> float:
+    """How much of a slot's rim shows a stash slot's background: dark blue, or dark red for
+    corrupted items. Items on the ground, in menus or in shops show none."""
+    if sub is None or sub.shape[0] < 12 or sub.shape[1] < 12:
+        return 0.0
+    rim = _rim(sub.shape[1], sub.shape[0])
+    b, g, r = (sub[:, :, k].astype(np.int16) for k in range(3))
+    red = (r > b + 15) & (r > g + 10) & (r < 140) & (r > 30)
+    return float(max(navy_mask(sub)[rim].mean(), red[rim].mean()))
+
+
 def _rim(w: int, h: int) -> np.ndarray:
     m = np.zeros((h, w), bool)
     k = max(3, min(w, h) // 9)
@@ -169,7 +180,10 @@ class LayoutBook:
         if found is None:
             return None
         lay = found[0]
-        by_name = {t.price.name: t.price for t in scanner.templates}
+        # Every priced item, including ones whose picture is too thin to search for on its own
+        # (Arcanist's Etcher): the slot still says which item it is.
+        by_name = {name: price for name, (price, _) in getattr(scanner, "_icons", {}).items()}
+        by_name.update({t.price.name: t.price for t in scanner.templates})
         out = []
         for i, box in self.slot_boxes(frame, found, with_index=True):
             if not self.filled(frame, box):

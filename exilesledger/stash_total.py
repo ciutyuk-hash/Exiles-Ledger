@@ -14,6 +14,7 @@ import time
 import numpy as np
 
 SETTING = "stash_tabs"
+FORMAT = "2"        # bump to start the total afresh after a fix that made old entries wrong
 SAME_TAB = 6.0      # mean grey difference (0-255) below which two tab pictures are the same tab
 
 
@@ -101,6 +102,11 @@ class StashBook:
     def _load(self) -> None:
         if self.store is None:
             return
+        if self.store.get_setting(SETTING + "_format") != FORMAT:
+            # 3.2.0-3.2.3 could count an Arcanist's Etcher as a Vaal infuser and add stray
+            # matches from outside the stash: start the total again.
+            self.store.set_setting(SETTING, "{}")
+            self.store.set_setting(SETTING + "_format", FORMAT)
         try:
             data = json.loads(self.store.get_setting(SETTING) or "{}")
         except ValueError:

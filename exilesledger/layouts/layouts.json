@@ -2878,25 +2878,29 @@
      301,
      38,
      70,
-     70
+     70,
+     "Orb of Alchemy"
     ],
     [
      391,
      38,
      70,
-     70
+     70,
+     "Vaal Orb"
     ],
     [
      481,
      38,
      70,
-     70
+     70,
+     "Orb of Annulment"
     ],
     [
      301,
      128,
      70,
-     70
+     70,
+     "Orb of Chance"
     ],
     [
      384,
@@ -2908,7 +2912,8 @@
      481,
      128,
      70,
-     70
+     70,
+     "Divine Orb"
     ],
     [
      346,
@@ -2932,61 +2937,71 @@
      589,
      38,
      70,
-     70
+     70,
+     "Lesser Jeweller's Orb"
     ],
     [
      670,
      38,
      70,
-     70
+     70,
+     "Greater Jeweller's Orb"
     ],
     [
      751,
      39,
      69,
-     69
+     69,
+     "Perfect Jeweller's Orb"
     ],
     [
      751,
      128,
      70,
-     70
+     70,
+     "Artificer's Orb"
     ],
     [
      571,
      245,
      70,
-     70
+     70,
+     "Arcanist's Etcher"
     ],
     [
      661,
      245,
      70,
-     70
+     70,
+     "Armourer's Scrap"
     ],
     [
      751,
      245,
      70,
-     70
+     70,
+     "Blacksmith's Whetstone"
     ],
     [
      661,
      335,
      70,
-     70
+     70,
+     "Glassblower's Bauble"
     ],
     [
      751,
      335,
      70,
-     70
+     70,
+     "Gemcutter's Prism"
     ],
     [
      751,
      452,
      70,
-     70
+     70,
+     "Scroll of Wisdom"
     ],
     [
      256,
@@ -2998,19 +3013,22 @@
      346,
      569,
      70,
-     70
+     70,
+     "Regal Shard"
     ],
     [
      436,
      569,
      70,
-     70
+     70,
+     "Chance Shard"
     ],
     [
      526,
      569,
      70,
-     70
+     70,
+     "Artificer's Shard"
     ],
     [
      148,
