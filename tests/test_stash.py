@@ -45,3 +45,15 @@ class StashTotalTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ChangeTests(unittest.TestCase):
+    def test_one_item_taken_out_counts_as_a_change(self):
+        from exilesledger.overlay import OverlayController
+        rng = np.random.default_rng(1)
+        tab = rng.integers(20, 200, (64, 64)).astype(np.int16)
+        noisy = np.clip(tab + rng.integers(-3, 4, tab.shape), 0, 255).astype(np.int16)
+        self.assertTrue(OverlayController._same(tab, noisy))
+        taken = tab.copy()
+        taken[10:15, 20:25] = 20          # one slot (about 5x5 of the 64x64 picture) now empty
+        self.assertFalse(OverlayController._same(tab, taken))

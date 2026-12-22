@@ -37,6 +37,7 @@ PANEL_FONT = ("Segoe UI", 9)
 PANEL_BOLD = ("Segoe UI", 9, "bold")
 PANEL_BIG = ("Segoe UI", 20, "bold")
 GOLD = "#ffcf4a"
+SAME_PATCH = 8.0    # biggest grey change in any ~slot-sized patch that still counts as "no change"
 TOAST_FONT = ("Segoe UI", 11, "bold")
 TOAST_BUSY, TOAST_OK, TOAST_OFF, TOAST_WARN = "#c8d6e5", "#7ee081", "#9a9a9a", "#ffcf4a"
 
@@ -781,6 +782,15 @@ class OverlayController:
                 int(x + (xs.max() + 2) * sx), int(y + (ys.max() + 2) * sy))
 
     @staticmethod
+    def _same(a, b) -> bool:
+        """Do two stash pictures show the same thing? Compares small patches (about one slot),
+        so a single item taken out or put in counts as a change; screen noise doesn't."""
+        if a is None or b is None:
+            return False
+        d = np.abs(a - b).astype(np.float32)
+        return float(cv2.resize(d, (16, 16), interpolation=cv2.INTER_AREA).max()) < SAME_PATCH
+
+    @staticmethod
     def _diff(a, b) -> float:
         return 999.0 if a is None or b is None else float(np.abs(a - b).mean())
 
@@ -838,7 +848,7 @@ class OverlayController:
 
         img = grab(sct, self.region)
         thumb = self._thumb(img)
-        if self._diff(thumb, state["shown"]) < 3.0:
+        if self._same(thumb, state["shown"]):
             state["prev"] = thumb          # nothing changed: keep the tags we have
             if state["hover_hidden"]:
                 post(("ov_unhide", None))  # tooltip gone again: show every tag
@@ -857,7 +867,7 @@ class OverlayController:
         else:
             # A different tab, the stash closing, …: old tags are wrong now.
             self._hide(post, state)
-        if self._diff(thumb, state["prev"]) > 2.0:
+        if not self._same(thumb, state["prev"]):
             state["prev"] = thumb          # still changing (tab animation, mouse moving): wait
             time.sleep(0.06 if not hover else 0.12)
             return
@@ -879,7 +889,7 @@ class OverlayController:
 
         # Seen this exact tab before? Show its tags straight away.
         for c_thumb, c_key, c_dets, c_tab in state["cache"]:
-            if c_key == key and self._diff(thumb, c_thumb) < 2.0:
+            if c_key == key and self._same(thumb, c_thumb):
                 state["tab"] = c_tab
                 post(("ov_dets", (c_dets, 0.0)))
                 if not hover:
@@ -936,7 +946,7 @@ class OverlayController:
                 state["busy_toast"] = True
         t1 = time.time()
         # Before the slower full check, make sure the player hasn't moved on already.
-        if self._diff(self._thumb(grab(sct, self.region)), thumb) > 3.0:
+        if not self._same(self._thumb(grab(sct, self.region)), thumb):
             state["prev"] = None
             return
         cands += sc.candidates(prep, rest)
