@@ -162,6 +162,20 @@ def virtual_screen(tk_root) -> tuple[int, int, int, int]:
     return 0, 0, tk_root.winfo_screenwidth(), tk_root.winfo_screenheight()
 
 
+def make_no_activate(tk_window) -> bool:
+    """Clicking or dragging the window doesn't take focus away from the game."""
+    hwnd = _top_hwnd(tk_window)
+    if not hwnd:
+        return False
+    try:
+        get = getattr(_user32, "GetWindowLongPtrW", _user32.GetWindowLongW)
+        put = getattr(_user32, "SetWindowLongPtrW", _user32.SetWindowLongW)
+        put(hwnd, GWL_EXSTYLE, get(hwnd, GWL_EXSTYLE) | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE)
+        return True
+    except Exception:
+        return False
+
+
 def monitor_span(x: int, y: int, w: int, h: int) -> tuple[int, int] | None:
     """(left, right) edges of the monitor a screen rectangle is mostly on, or None if unknown."""
     if not IS_WINDOWS:

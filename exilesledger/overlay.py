@@ -161,46 +161,8 @@ class OverlayWindow:
                 c.create_rectangle(x0 - 3, y1 - 1, x1 + pw + 2, y1 + 1, fill=GOLD, outline="", tags="price")
         self._update()
 
-    def panel(self, region, rows: list[tuple] | None) -> None:
-        """The whole-stash box beside the stash. rows: (left text, right text, colour, font)."""
-        c = self.canvas
-        c.delete("panel")
-        if rows and region:
-            x, y, w, h = region
-            width = 250
-            # Beside the stash on the same screen: right of it if there's room, else left of it,
-            # else over its right edge. (x, y are screen coordinates; with several monitors the
-            # overlay spans all of them, so compare with the screen the stash is on.)
-            mon_left, mon_right = winapi.monitor_span(x, y, w, h) or (self.vx, self.vx + self.vw)
-            px = x + w + 14
-            if px + width > mon_right:
-                px = x - width - 14
-            if px < mon_left:
-                px = x + w - width - 6
-            px -= self.vx
-            py = y - self.vy
-            bg = c.create_rectangle(px, py, px + width, py + 1, fill="#101010", outline="#4a4030",
-                                    tags="panel")
-            cy = py + 10
-            for left, right, colour, font in rows:
-                if left == "---":
-                    c.create_line(px + 10, cy + 3, px + width - 10, cy + 3, fill="#3a3a3a", tags="panel")
-                    cy += 9
-                    continue
-                a = c.create_text(px + 12, cy, text=left, anchor="nw", fill=colour, font=font,
-                                  width=width - 90 if right else width - 24, tags="panel")
-                b0 = c.bbox(a)
-                hgt = b0[3] - b0[1]
-                if right:
-                    c.create_text(px + width - 12, cy, text=right, anchor="ne", fill=colour, font=font,
-                                  tags="panel")
-                cy += hgt + 2
-            c.coords(bg, px, py, px + width, cy + 8)
-        self._update()
-
     def clear(self) -> None:
         self.canvas.delete("price")
-        self.canvas.delete("panel")
         self._update()
 
     def toast(self, text: str | None, colour: str = "#e6e6e6", region=None,
@@ -238,6 +200,84 @@ class OverlayWindow:
             self._style()
             self.win.lift()
         elif self.visible:
+            self.win.withdraw()
+            self.visible = False
+
+
+class PanelWindow:
+    """The whole-stash box: its own small window, which you can drag anywhere.
+
+    Clicking it doesn't take focus from the game, and it is kept out of screenshots.
+    """
+    WIDTH = 250
+
+    def __init__(self, root: tk.Tk, on_moved):
+        self.root = root
+        self.on_moved = on_moved
+        self.win = tk.Toplevel(root)
+        self.win.withdraw()
+        self.win.overrideredirect(True)
+        self.win.attributes("-topmost", True)
+        self.win.config(bg="#4a4030")
+        self.canvas = tk.Canvas(self.win, bg="#101010", highlightthickness=0, width=self.WIDTH, height=60,
+                                cursor="fleur")
+        self.canvas.pack(padx=1, pady=1)
+        self.visible = False
+        self._styled = False
+        self._grab = None
+        self.pos = None            # where the player put it (screen x, y), None = beside the stash
+        for w in (self.canvas,):
+            w.bind("<ButtonPress-1>", self._press)
+            w.bind("<B1-Motion>", self._drag)
+            w.bind("<ButtonRelease-1>", self._release)
+
+    def _press(self, e):
+        self._grab = (e.x_root - self.win.winfo_x(), e.y_root - self.win.winfo_y())
+
+    def _drag(self, e):
+        if self._grab:
+            self.win.geometry(f"+{e.x_root - self._grab[0]}+{e.y_root - self._grab[1]}")
+
+    def _release(self, e):
+        if self._grab:
+            self.pos = (e.x_root - self._grab[0], e.y_root - self._grab[1])
+            self._grab = None
+            self.win.geometry(f"+{self.pos[0]}+{self.pos[1]}")
+            self.on_moved(self.pos)
+
+    def show(self, rows: list[tuple], beside: tuple[int, int]) -> None:
+        c = self.canvas
+        c.delete("all")
+        width = self.WIDTH
+        cy = 10
+        for left, right, colour, font in rows:
+            if left == "---":
+                c.create_line(10, cy + 3, width - 10, cy + 3, fill="#3a3a3a")
+                cy += 9
+                continue
+            a = c.create_text(12, cy, text=left, anchor="nw", fill=colour, font=font,
+                              width=width - 90 if right else width - 40)
+            b0 = c.bbox(a)
+            if right:
+                c.create_text(width - 12, cy, text=right, anchor="ne", fill=colour, font=font)
+            cy += (b0[3] - b0[1]) + 2
+        c.create_text(width - 10, 8, text="⠿", anchor="ne", fill="#6a6a6a", font=PANEL_FONT)
+        c.config(height=cy + 8)
+        x, y = self.pos or beside
+        self.win.geometry(f"{width + 2}x{cy + 10}+{int(x)}+{int(y)}")
+        if not self.visible:
+            self.win.deiconify()
+            self.visible = True
+        self.win.attributes("-topmost", True)
+        self.win.lift()
+        if not self._styled and winapi.IS_WINDOWS:
+            self._styled = True
+            self.win.update_idletasks()
+            winapi.make_no_activate(self.win)
+            winapi.exclude_from_capture(self.win)
+
+    def hide(self) -> None:
+        if self.visible:
             self.win.withdraw()
             self.visible = False
 
@@ -301,6 +341,13 @@ class OverlayController:
         self.data_dir = data_dir
         self.icons = IconLibrary(os.path.join(data_dir, "icons"))
         self.window = OverlayWindow(self.root)
+        self.panel_win = PanelWindow(self.root, self._panel_moved)
+        pos = self.store.get_setting("ov_panel_pos")
+        if pos:
+            try:
+                self.panel_win.pos = tuple(int(v) for v in pos.split(","))
+            except ValueError:
+                pass
 
         reg = self.store.get_setting("ov_region")
         self.region = tuple(int(v) for v in reg.split(",")) if reg else None
@@ -386,6 +433,7 @@ class OverlayController:
         ttk.Checkbutton(prow, text="Show the whole-stash value next to the stash", variable=self.panel_var,
                         command=self._save_opts).pack(side="left")
         ttk.Button(prow, text="Reset stash total", command=self._reset_stash).pack(side="left", padx=8)
+        ttk.Button(prow, text="Put the box back", command=self._panel_reset).pack(side="left")
         self._thr_moved(save=False)
         self.thr = round(self.thr_var.get(), 2)          # plain copies the worker thread can read
         self.only_game = bool(self.game_only.get())
@@ -466,6 +514,7 @@ class OverlayController:
         elif kind == "ov_clear":
             self._last_dets = []
             self.window.clear()
+            self.panel_win.hide()
         elif kind == "ov_hide_area":
             self._hidden_area = payload
             self._draw(self._last_dets, keep=True)
@@ -479,6 +528,7 @@ class OverlayController:
         elif kind == "ov_inactive":
             self._last_dets = []
             self.window.clear()
+            self.panel_win.hide()
             self.window.toast(None)
         elif kind == "ov_icons":
             done, total, failed = payload
@@ -671,7 +721,7 @@ class OverlayController:
 
     def _draw_panel(self, stash_open: bool) -> None:
         if not (stash_open and self.panel_var.get() and self.stash.tabs and self.region):
-            self.window.panel(None, None)
+            self.panel_win.hide()
             return
         rate = self.app.prices.ex_per_div
 
@@ -694,7 +744,29 @@ class OverlayController:
             rows += [("---", "", "", None), ("BIGGEST STACKS", "", "#9a9a9a", PANEL_BOLD)]
             for name, count, value in sm["biggest"]:
                 rows.append((f"{count} × {name}", val(value), "#d0d0d0", PANEL_FONT))
-        self.window.panel(self.region, rows)
+        self.panel_win.show(rows, self._beside_stash())
+
+    def _beside_stash(self) -> tuple[int, int]:
+        """Right of the stash on the same screen if there's room, else left of it."""
+        x, y, w, h = self.region
+        width = PanelWindow.WIDTH + 2
+        span = winapi.monitor_span(x, y, w, h) or (self.window.vx, self.window.vx + self.window.vw)
+        px = x + w + 14
+        if px + width > span[1]:
+            px = x - width - 14
+        if px < span[0]:
+            px = x + w - width - 6
+        return px, y
+
+    def _panel_moved(self, pos) -> None:
+        self.store.set_setting("ov_panel_pos", f"{pos[0]},{pos[1]}")
+        self._say("Stash box moved - it stays there (⚙ → Put the box back to undo)", "info")
+
+    def _panel_reset(self) -> None:
+        self.panel_win.pos = None
+        self.store.set_setting("ov_panel_pos", "")
+        if self.enabled:
+            self._draw(self._last_dets, keep=True)
 
     def set_enabled(self, on: bool, quiet: bool = False) -> None:
         if on and not (self.region and self.scale):
@@ -718,6 +790,7 @@ class OverlayController:
         self._say(f"Price overlay {'ON' if on else 'OFF'}", "ok" if on else "info")
         if not on:
             self.window.clear()
+            self.panel_win.hide()
             self.window.toast("Price overlay OFF", TOAST_OFF, self.region, 1.5)
             self.scan_label.config(text="Overlay off")
         else:
@@ -986,6 +1059,7 @@ class OverlayController:
             return
         self.busy = True
         self.window.clear()
+        self.panel_win.hide()
         self.root.withdraw()
         self.root.after(3000, lambda: RegionPicker(self.root, self._picked))
 
@@ -1066,6 +1140,7 @@ class OverlayController:
             return
         self.busy = True
         self.window.clear()
+        self.panel_win.hide()
         self.root.withdraw()
 
         def work():
