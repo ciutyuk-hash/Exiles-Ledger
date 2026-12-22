@@ -172,6 +172,9 @@ installs it straight away (the app restarts once, within a few seconds). While i
 checks again every 6 hours and installs then only when you're not in the game.
 *⚙ → Check now* checks straight away.
 
+Don't want automatic updates? Untick *Install updates automatically* in ⚙. The app then only tells
+you when a new version is out, and installs it when you click *Check now*.
+
 ## For developers
 
 ```text

@@ -248,6 +248,10 @@ class App:
                                       text="Updates install by themselves" if UPDATE_REPO else
                                       "Auto-update isn't connected to GitHub yet")
         self.update_label.pack(side="left")
+        self.auto_var = tk.BooleanVar(value=self.store.get_setting("auto_update", "1") == "1")
+        ttk.Checkbutton(page, text="Install updates automatically (off: the app only tells you when one is "
+                                   "out - click Check now to install it)", variable=self.auto_var,
+                        command=self._auto_changed).pack(anchor="w", pady=(0, 6))
 
         ov = ttk.Frame(page)
         ov.pack(fill="both", expand=True)
@@ -449,6 +453,12 @@ class App:
             self.activity(f"Removed old files: {', '.join(removed)}", "info")
 
     # ============================================================== updates
+    def _auto_changed(self) -> None:
+        on = bool(self.auto_var.get())
+        self.store.set_setting("auto_update", "1" if on else "0")
+        self.activity("Updates install automatically" if on else
+                      "Automatic updates off - the app will only tell you when a new version is out", "info")
+
     def check_updates(self, manual: bool = False) -> None:
         self.last_update_check = time.time()
         if self.update_busy or self.pending_restart is not None:
@@ -460,6 +470,7 @@ class App:
         self.update_busy = True
         self.activity("Checking for updates…", "info")
         post = self.events.put
+        auto = self.store.get_setting("auto_update", "1") == "1"
 
         def work():
             try:
@@ -468,6 +479,10 @@ class App:
                     current = rel.version if rel else VERSION
                     post(("log", (f"Already up to date ({VERSION} >= {current})", "ok")))
                     post(("update_done", f"Up to date · checked {time.strftime('%H:%M')}"))
+                    return
+                if not manual and not auto:
+                    post(("log", (f"Version {rel.version} is out - ⚙ → Check now to install it", "warn")))
+                    post(("update_done", f"Version {rel.version} is out - click Check now to install"))
                     return
                 post(("log", (f"Update {rel.version} available - downloading…", "info")))
                 if rel.needs_full:
