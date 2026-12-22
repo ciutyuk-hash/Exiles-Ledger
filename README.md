@@ -39,7 +39,8 @@ clicking, no key presses, no reading the game's memory, no logging in to your ac
   than your limit (1 divine to start with).
 - **Whole-stash value.** A box beside the stash adds up every tab you've opened: the total, each
   tab's value and your biggest stacks. It is saved, so it builds up over time, and opening a tab
-  again updates it rather than counting it twice. Drag the box anywhere; it stays where you put it.
+  again updates it rather than counting it twice. Drag the box anywhere; it stays where you put it. Take items out or put
+  them in and the total updates as soon as your mouse leaves the stash.
 
   ![Stack values and the whole-stash box](docs/overlay-currency.png)
 - **Knows the special tabs slot by slot.** Currency, Essences, Fragments, Runes (all five sub-tabs),

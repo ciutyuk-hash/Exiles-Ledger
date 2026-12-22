@@ -948,13 +948,20 @@ class OverlayController:
             return
         # Something changed. If the mouse is over the stash and only part of it changed, it's
         # an item tooltip (or an item being moved): keep the tags, just hide the ones covered.
-        hover = self._mouse_in_region() and state["shown"] is not None and \
-            self._changed_fraction(thumb, state["shown"]) < 0.6
+        partial = state["shown"] is not None and self._changed_fraction(thumb, state["shown"]) < 0.6
+        hover = partial and self._mouse_in_region()
+        # The mouse has just left the stash after moving things about: count the tab again
+        # quietly (labels stay up), so the whole-stash total catches up straight away.
+        settle = partial and not hover and state.get("after_hover", False)
         if hover:
             box = self._changed_box(thumb, state["shown"])
             if box:
                 post(("ov_hide_area", box))
                 state["hover_hidden"] = True
+        elif settle:
+            if state["hover_hidden"]:
+                post(("ov_unhide", None))
+                state["hover_hidden"] = False
         else:
             # A different tab, the stash closing, …: old tags are wrong now.
             self._hide(post, state)
@@ -982,12 +989,14 @@ class OverlayController:
         for c_thumb, c_key, c_dets, c_tab in state["cache"]:
             if c_key == key and self._same(thumb, c_thumb):
                 state["tab"] = c_tab
+                if not hover:
+                    state["after_hover"] = False
                 post(("ov_dets", (c_dets, 0.0)))
                 if not hover:
                     self._report_tab(post, state, thumb, c_dets, img, offset)
                 state["shown"], state["showing"] = thumb, bool(c_dets)
                 state["hover_hidden"] = False
-                if hover:
+                if hover or settle:
                     return          # just the mouse moving about: no notice
                 self._done_toast(post, state, len(c_dets) if len(c_dets) >= 2 or state["busy_toast"] else 0)
                 if len(c_dets) >= 2:
@@ -1006,9 +1015,27 @@ class OverlayController:
             post(("ov_dets", (dets, time.time() - t0)))
             state["shown"], state["showing"] = thumb, bool(dets)
             state["hover_hidden"] = False
+            state["after_hover"] = True
+            return
+
+        if settle:
+            # Nothing covers the stash now: recount it and update the whole-stash total.
+            t0 = time.time()
+            dets, _tab = self._known_tab(img, sc, offset, state)
+            if dets is None and self.known_only:
+                dets = []
+            if dets is None:
+                dets = self._with_counts(img, sc.finish(sc.candidates(sc.prepare(img)), offset), offset)
+            log.info("recount after moving items: %d items in %.2fs", len(dets), time.time() - t0)
+            post(("ov_dets", (dets, time.time() - t0)))
+            self._report_tab(post, state, thumb, dets, img, offset)
+            state["shown"], state["showing"] = thumb, bool(dets)
+            state["cache"].append((thumb, key, dets, state.get("tab")))
+            state["after_hover"] = False
             return
 
         t0 = time.time()
+        state["after_hover"] = False
         dets, tab = self._known_tab(img, sc, offset, state)
         if dets is not None:
             # A special tab we know slot by slot (Currency, Essences, Runes…): quick and exact.
