@@ -70,10 +70,14 @@ clicking, no key presses, no reading the game's memory, no logging in to your ac
 | **Breach** | Known slot by slot | Breach splinters and catalysts |
 | **Delirium** | Known slot by slot | Liquid emotions |
 | **Verisium** | Known slot by slot | Verisium, alloys and crests |
-| **Any other tab** (normal, premium, quad, fragments…) | Searched for item pictures | Currency, fragments, essences, omens, runes, soul cores, idols, uncut gems, catalysts, liquid emotions, abyssal bones and uniques |
+| **Any other tab** (normal, premium, quad, fragments…) | **Off by default.** Searched for item pictures only if you untick *Only price the special tabs* | Currency, fragments, essences, omens, runes, soul cores, idols, uncut gems, catalysts, liquid emotions, abyssal bones and uniques |
 
 *Known slot by slot* means the app recognises the tab's fixed layout and checks each slot, so every
 item you have gets its price in its own slot and empty slots (the faded pictures) never do.
+
+> **Heads-up:** outside the special tabs, the app can only guess from item pictures. Look-alike items
+> (Vaal and normal versions, tiers, similar soul cores) can get mixed up, so prices on other tabs may be
+> wrong. That's why it only prices the special tabs unless you turn that off in settings.
 
 **Not priced:** tablets (the tablet tab is skipped), waystones, and rare or magic gear (their price depends on the mods).
 The same list is in the app under ⚙ → *Tabs it reads*.

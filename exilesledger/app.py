@@ -287,9 +287,9 @@ class App:
             others.insert(min(2, len(others)), "Runes (all 5 sub-tabs, incl. Soul Cores and Idols)")
         return ("Known slot by slot - every item you have gets its price in its own slot, "
                 "and empty slots never do:\n   " + ", ".join(others) + ".\n\n"
-                "Any other tab (normal, premium, quad, fragments…) is searched for item pictures: "
-                "currency, fragments, essences, omens, runes, soul cores, idols, uncut gems, "
-                "catalysts, liquid emotions, abyssal bones and uniques.\n\n"
+                "Other tabs (normal, premium, quad, fragments…) are left alone unless you turn off "
+                "'Only price the special tabs' below. Then they're searched for item pictures, but "
+                "prices there can be wrong: look-alike items get mixed up.\n\n"
                 "Not priced: waystones, and rare or magic gear (their price depends on the mods).")
 
     def open_settings(self) -> None:

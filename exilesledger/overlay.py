@@ -435,6 +435,15 @@ class OverlayController:
                         command=self._save_opts).pack(side="left")
         ttk.Button(prow, text="Reset stash total", command=self._reset_stash).pack(side="left", padx=8)
         ttk.Button(prow, text="Put the box back", command=self._panel_reset).pack(side="left")
+        self.known_var = tk.BooleanVar(value=s.get_setting("ov_known_only", "1") == "1")
+        ttk.Checkbutton(use, text="Only price the special tabs (Currency, Essences, Runes, Abyss, Breach, "
+                                  "Delirium, Verisium)", variable=self.known_var,
+                        command=self._save_opts).grid(row=6, column=0, columnspan=4, sticky="w", pady=(4, 0))
+        ttk.Label(use, style="Sub.TLabel", wraplength=500, justify="left", text=(
+            "Recommended. With this off, every other tab is searched for item pictures too. That works "
+            "for currency-like items, but prices there can be wrong: look-alike items get mixed up and "
+            "rare or magic gear is never priced.")).grid(row=7, column=0, columnspan=4, sticky="w")
+        self.known_only = bool(self.known_var.get())
         self._thr_moved(save=False)
         self.thr = round(self.thr_var.get(), 2)          # plain copies the worker thread can read
         self.only_game = bool(self.game_only.get())
@@ -471,6 +480,8 @@ class OverlayController:
         except ValueError:
             self.hl_var.set(self.store.get_setting("ov_highlight_div", "1"))
         self.store.set_setting("ov_panel", "1" if self.panel_var.get() else "0")
+        self.known_only = bool(self.known_var.get())
+        self.store.set_setting("ov_known_only", "1" if self.known_only else "0")
         if self.enabled:
             self._draw(self._last_dets, keep=True)
 
@@ -987,6 +998,8 @@ class OverlayController:
             # Mouse resting on the stash: quietly refresh the tags (an item may have moved).
             t0 = time.time()
             dets, _tab = self._known_tab(img, sc, offset, state, keep_tab=True)
+            if dets is None and self.known_only:
+                dets = []
             if dets is None:
                 dets = self._with_counts(img, sc.finish(sc.candidates(sc.prepare(img)), offset), offset)
             log.info("quiet rescan (mouse over stash): %d items in %.2fs", len(dets), time.time() - t0)
@@ -1011,6 +1024,13 @@ class OverlayController:
             if dets:
                 state["recent"].append({d.price.category for d in dets})
             state["idle_until"] = time.time()
+            return
+        if self.known_only:
+            # Not one of the special tabs, and the player only wants those priced.
+            post(("ov_dets", ([], time.time() - t0)))
+            state["shown"], state["showing"] = thumb, False
+            self._done_toast(post, state, 0)
+            state["idle_until"] = time.time() + 0.5
             return
         prep = sc.prepare(img)
         likely_cats = {"Currency"} | {c for cats in state["recent"] for c in cats}
@@ -1158,6 +1178,10 @@ class OverlayController:
             sc = self._get_scanner()
             t0 = time.time()
             dets, tab = self._known_tab(img, sc) if sc else (None, None)
+            if dets is None and self.known_only:
+                dets = []
+                self.app.events.put(("ov_log", ("Test scan: not one of the special tabs - nothing priced "
+                                                "(see 'Only price the special tabs' in settings)", "info")))
             if dets is None:
                 dets = self._with_counts(img, sc.scan(img, (0, 0))) if sc else []
             else:
