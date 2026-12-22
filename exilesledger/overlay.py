@@ -95,6 +95,7 @@ class OverlayWindow:
     def __init__(self, root: tk.Tk):
         self.root = root
         self.vx, self.vy, vw, vh = winapi.virtual_screen(root)
+        self.vw, self.vh = vw, vh
         self.win = tk.Toplevel(root)
         self.win.withdraw()
         self.win.overrideredirect(True)
@@ -166,11 +167,14 @@ class OverlayWindow:
         if rows and region:
             x, y, w, h = region
             width = 250
-            sw = self.root.winfo_screenwidth()
+            # Beside the stash on the same screen: right of it if there's room, else left of it,
+            # else over its right edge. (x, y are screen coordinates; with several monitors the
+            # overlay spans all of them, so compare with the screen the stash is on.)
+            mon_left, mon_right = winapi.monitor_span(x, y, w, h) or (self.vx, self.vx + self.vw)
             px = x + w + 14
-            if px + width > self.vx + sw:
+            if px + width > mon_right:
                 px = x - width - 14
-            if px < self.vx:
+            if px < mon_left:
                 px = x + w - width - 6
             px -= self.vx
             py = y - self.vy

@@ -162,6 +162,30 @@ def virtual_screen(tk_root) -> tuple[int, int, int, int]:
     return 0, 0, tk_root.winfo_screenwidth(), tk_root.winfo_screenheight()
 
 
+def monitor_span(x: int, y: int, w: int, h: int) -> tuple[int, int] | None:
+    """(left, right) edges of the monitor a screen rectangle is mostly on, or None if unknown."""
+    if not IS_WINDOWS:
+        return None
+    try:
+        class RECT(ctypes.Structure):
+            _fields_ = [("left", ctypes.c_long), ("top", ctypes.c_long),
+                        ("right", ctypes.c_long), ("bottom", ctypes.c_long)]
+
+        class MONITORINFO(ctypes.Structure):
+            _fields_ = [("cbSize", ctypes.c_ulong), ("rcMonitor", RECT), ("rcWork", RECT),
+                        ("dwFlags", ctypes.c_ulong)]
+        r = RECT(int(x), int(y), int(x + w), int(y + h))
+        _user32.MonitorFromRect.restype = ctypes.c_void_p
+        mon = _user32.MonitorFromRect(ctypes.byref(r), 2)      # MONITOR_DEFAULTTONEAREST
+        info = MONITORINFO()
+        info.cbSize = ctypes.sizeof(MONITORINFO)
+        if mon and _user32.GetMonitorInfoW(ctypes.c_void_p(mon), ctypes.byref(info)):
+            return info.rcMonitor.left, info.rcMonitor.right
+    except Exception:
+        pass
+    return None
+
+
 def dark_title_bar(tk_window) -> None:
     """Ask Windows 10/11 to draw this window's title bar in dark mode."""
     if not IS_WINDOWS:
