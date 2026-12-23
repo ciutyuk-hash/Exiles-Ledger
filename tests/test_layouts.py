@@ -47,6 +47,20 @@ class LayoutTests(unittest.TestCase):
                     self.assertIsNotNone(found, (lay.id, fill, f))
                     self.assertEqual(found[0].id, lay.id, (fill, f))
 
+    def test_wrong_set_up_size_is_measured_and_corrected(self):
+        """At 1920x1080 the icon size guessed at set-up can be several percent out."""
+        lay = next(l for l in self.book.layouts if l.id == "currency")
+        big = cv2.resize(lay.ref, None, fx=4 * 0.75, fy=4 * 0.75, interpolation=cv2.INTER_AREA)
+        frame = cv2.cvtColor(big, cv2.COLOR_GRAY2BGR)
+        true = lay.ref_scale * 0.75
+        for err in (0.96, 1.04, 0.85, 1.15):
+            book = LayoutBook()
+            found = book.match(frame, true * err) or (book.measure(frame, true * err)
+                                                      and book.match(frame, true * err))
+            self.assertTrue(found, err)
+            self.assertEqual(found[0].id, "currency")
+            self.assertAlmostEqual(book.true_scale(true * err) / true, 1.0, delta=0.006)
+
     def test_unknown_tab_is_left_to_the_normal_scan(self):
         grid = np.full((848, 850, 3), 18, np.uint8)
         for x in range(0, 850, 70):

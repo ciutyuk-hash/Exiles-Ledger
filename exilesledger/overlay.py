@@ -31,6 +31,7 @@ log = logging.getLogger("exilesledger.overlay")
 
 KEY = "#010203"          # colour that becomes see-through
 HOTKEY = "F7"
+MEASURE_EVERY = 15.0     # seconds between slow tab-size measurements while it is unknown
 _MSS = getattr(mss, "MSS", None) or mss.mss
 TAG_FONT = ("Segoe UI", 8, "bold")
 PANEL_FONT = ("Segoe UI", 9)
@@ -518,17 +519,28 @@ class OverlayController:
         elif kind == "ov_toggle":
             self.set_enabled(not self.enabled)
         elif kind == "ov_dets":
-            dets, secs = payload
+            dets, secs = payload[:2]
+            # A recognised special tab means the stash is open even with nothing priced on it,
+            # so the whole-stash box stays up.
+            self._stash_seen = payload[2] if len(payload) > 2 else bool(dets)
             self._draw(dets)
             n = len(dets)
             self.scan_label.config(text=f"Last scan: {n} priced item(s) recognised in {secs:.1f}s"
                                         f" · {time.strftime('%H:%M:%S')}")
+        elif kind == "ov_rescale":
+            self.scale = float(payload)
+            self.store.set_setting("ov_scale", f"{self.scale:.4f}")
+            with self._lock:
+                self._scanner_key = None
+            self._update_labels()
+            self._say(f"Measured the stash tab: icon size corrected to {self.scale:.2f}", "info")
         elif kind == "ov_tab":
             layout_id, name, thumb, items = payload
             self.stash.record(layout_id, name, thumb, items)
             self._draw(self._last_dets, keep=True)
         elif kind == "ov_clear":
             self._last_dets = []
+            self._stash_seen = False
             self.window.clear()
             self.panel_win.hide()
         elif kind == "ov_hide_area":
@@ -543,6 +555,7 @@ class OverlayController:
                 self.window.toast(text, colour, self.region, secs)
         elif kind == "ov_inactive":
             self._last_dets = []
+            self._stash_seen = False
             self.window.clear()
             self.panel_win.hide()
             self.window.toast(None)
@@ -652,6 +665,21 @@ class OverlayController:
                 self._layouts = LayoutBook(folder="")
         try:
             found = self._layouts.match(img, self.scale)
+            if found is None and not keep_tab and state is not None \
+                    and not self._layouts.knows_size(self.scale) \
+                    and time.time() >= state.get("measure_at", 0):
+                # The icon size from set-up may be well out (seen at 1920x1080): measure the
+                # tab's true size once, then remember it.
+                state["measure_at"] = time.time() + MEASURE_EVERY
+                true = self._layouts.measure(img, self.scale)
+                if true and abs(true / self.scale - 1) > 0.005:
+                    found = self._layouts.match(img, self.scale)
+            true = self._layouts.true_scale(self.scale)
+            if true and abs(true / self.scale - 1) > 0.005 and state is not None \
+                    and not state.get("rescaled"):
+                state["rescaled"] = True
+                log.info("tab size: icon size %.4f -> %.4f", self.scale, true)
+                self.app.events.put(("ov_rescale", true))
             last = state.get("tab") if state is not None else None
             if found is None and keep_tab and last is not None:
                 found = last
@@ -733,7 +761,7 @@ class OverlayController:
             self.window.show(tags)
         else:
             self.window.canvas.delete("price")
-        self._draw_panel(bool(dets))
+        self._draw_panel(bool(dets) or getattr(self, "_stash_seen", False))
 
     def _draw_panel(self, stash_open: bool) -> None:
         if not (stash_open and self.panel_var.get() and self.stash.tabs and self.region):
@@ -995,7 +1023,7 @@ class OverlayController:
                 state["tab"] = c_tab
                 if not hover:
                     state["after_hover"] = False
-                post(("ov_dets", (c_dets, 0.0)))
+                post(("ov_dets", (c_dets, 0.0, c_tab is not None or bool(c_dets))))
                 if not hover:
                     self._report_tab(post, state, thumb, c_dets, img, offset)
                 state["shown"], state["showing"] = thumb, bool(c_dets)
@@ -1011,12 +1039,13 @@ class OverlayController:
             # Mouse resting on the stash: quietly refresh the tags (an item may have moved).
             t0 = time.time()
             dets, _tab = self._known_tab(img, sc, offset, state, keep_tab=True)
+            known = dets is not None
             if dets is None and self.known_only:
                 dets = []
             if dets is None:
                 dets = self._with_counts(img, sc.finish(sc.candidates(sc.prepare(img)), offset), offset)
             log.info("quiet rescan (mouse over stash): %d items in %.2fs", len(dets), time.time() - t0)
-            post(("ov_dets", (dets, time.time() - t0)))
+            post(("ov_dets", (dets, time.time() - t0, known or bool(dets))))
             state["shown"], state["showing"] = thumb, bool(dets)
             state["hover_hidden"] = False
             state["after_hover"] = True
@@ -1026,12 +1055,13 @@ class OverlayController:
             # Nothing covers the stash now: recount it and update the whole-stash total.
             t0 = time.time()
             dets, _tab = self._known_tab(img, sc, offset, state)
+            known = dets is not None
             if dets is None and self.known_only:
                 dets = []
             if dets is None:
                 dets = self._with_counts(img, sc.finish(sc.candidates(sc.prepare(img)), offset), offset)
             log.info("recount after moving items: %d items in %.2fs", len(dets), time.time() - t0)
-            post(("ov_dets", (dets, time.time() - t0)))
+            post(("ov_dets", (dets, time.time() - t0, known or bool(dets))))
             self._report_tab(post, state, thumb, dets, img, offset)
             state["shown"], state["showing"] = thumb, bool(dets)
             state["cache"].append((thumb, key, dets, state.get("tab")))
@@ -1045,7 +1075,7 @@ class OverlayController:
             # A special tab we know slot by slot (Currency, Essences, Runes…): quick and exact.
             log.info("known tab %s: %d items in %.2fs: %s", tab, len(dets), time.time() - t0,
                      ", ".join(d.price.name for d in dets[:10]))
-            post(("ov_dets", (dets, time.time() - t0)))
+            post(("ov_dets", (dets, time.time() - t0, True)))
             self._report_tab(post, state, thumb, dets, img, offset)
             state["shown"], state["showing"] = thumb, bool(dets)
             state["cache"].append((thumb, key, dets, state.get("tab")))
@@ -1137,6 +1167,14 @@ class OverlayController:
             self.app.events.put(("ov_status", "Working out icon size… (up to a minute)"))
             scale, n = find_scale(img, entries, progress=lambda i, t: self.app.events.put(
                 ("ov_status", f"Working out icon size… {i}/{t}")))
+            try:
+                # The Currency tab is open: its frames give the exact size, better than icons.
+                true = LayoutBook().measure(img, scale)
+                if true:
+                    log.info("set-up: icon size %.4f, tab measured %.4f", scale, true)
+                    scale = true
+            except Exception:  # noqa: BLE001
+                log.exception("tab size measurement failed")
             self.app.events.put(("ov_calibrated", (rect, scale, n)))
         threading.Thread(target=work, daemon=True).start()
 

@@ -24,6 +24,14 @@ QUARTER = 0.25           # tabs are recognised on quarter-size grey pictures
 INSET = 10               # quarter pixels cut off each side of the reference, so it can shift
 MIN_MATCH = 0.55         # how alike the screen and a known tab must be
 MIN_LEAD = 0.05          # ...and how much better than the next-best tab
+SURE = 0.70              # a match this good needs no size search
+SIZE_STEPS = (0.88, 0.91, 0.94, 0.97, 1.0, 1.03, 1.06, 1.09, 1.12)
+FIT_STEPS = tuple(np.linspace(-0.02, 0.02, 17))   # exact fit round a rough size, 0.25% apart
+FAST_FIT = tuple(np.linspace(-0.02, 0.02, 9))
+SIZE_TRIES = 3
+LOOKS_CLOSE = 0.20       # once the size is known, only search sizes for tabs this alike
+                         # (a normal tab scores about 0.01, a known tab a bit off 0.3 or more)           # how many likely tabs get the size search
+SOFTEN = 1.5             # blur (quarter pixels) applied to both pictures before comparing
 SLOT_PAD = 0.12          # share of a slot's size kept round its edge when its inside is ignored
 NAVY_SHARE = 0.40        # share of a slot's rim showing the dark blue "filled slot" colour
 NAVY_SOME = 0.15         # ...a big picture may hide most of it (placeholders show about 0.11)
@@ -41,6 +49,7 @@ class Layout:
     items: dict            # slot index -> the item that belongs there (only where it matters)
     ref: np.ndarray        # quarter-size grey picture of the tab
     mask: np.ndarray = None  # 255 where the picture is the same for everyone, 0 inside slots
+    soft: np.ndarray = None  # ref, softened (for finding the rough size)
 
 
 def navy_mask(img: np.ndarray) -> np.ndarray:
@@ -99,9 +108,15 @@ def _grey_quarter(img: np.ndarray) -> np.ndarray:
     return cv2.resize(g, None, fx=QUARTER, fy=QUARTER, interpolation=cv2.INTER_AREA)
 
 
+def _soft(g: np.ndarray) -> np.ndarray:
+    """Soften fine detail so a tab still lines up when its size is a little off."""
+    return cv2.GaussianBlur(g, (0, 0), SOFTEN)
+
+
 class LayoutBook:
     def __init__(self, folder: str = HERE):
         self.layouts: list[Layout] = []
+        self._fix: dict = {}     # set-up scale -> correction found by a sure match
         path = os.path.join(folder, "layouts.json")
         if not os.path.exists(path):
             return
@@ -117,8 +132,57 @@ class LayoutBook:
                 categories=set(d.get("categories", [])), ref=ref,
                 items={i: s[4] for i, s in enumerate(d["slots"]) if len(s) > 4}))
             self.layouts[-1].mask = _shared_mask(self.layouts[-1])
+            self.layouts[-1].soft = _soft(ref)
 
     # -------------------------------------------------------------------- matching
+    @staticmethod
+    def _small(frame: np.ndarray, f: float, soft: bool = False) -> np.ndarray:
+        g = _grey_quarter(cv2.resize(frame, None, fx=1 / f, fy=1 / f,
+                                     interpolation=cv2.INTER_AREA)) if abs(f - 1) > 0.005 \
+            else _grey_quarter(frame)
+        return _soft(g) if soft else g
+
+    def _score(self, lay: Layout, frame: np.ndarray, f: float, small: np.ndarray = None,
+               soft: bool = False):
+        """How alike the frame is to one layout drawn f times its measured size."""
+        if small is None:
+            small = self._small(frame, f, soft)
+        ref = (lay.soft if soft else lay.ref)[INSET:-INSET, INSET:-INSET]
+        mask = lay.mask[INSET:-INSET, INSET:-INSET]
+        if ref.shape[0] > small.shape[0] or ref.shape[1] > small.shape[1]:
+            pad_y = max(0, ref.shape[0] - small.shape[0]) + 2
+            pad_x = max(0, ref.shape[1] - small.shape[1]) + 2
+            small = cv2.copyMakeBorder(small, pad_y, pad_y, pad_x, pad_x, cv2.BORDER_REPLICATE)
+        else:
+            pad_x = pad_y = 0
+        res = cv2.matchTemplate(small, ref, cv2.TM_CCOEFF_NORMED, mask=mask)
+        res = np.clip(np.nan_to_num(res, nan=0.0, posinf=0.0, neginf=0.0), -1.0, 1.0)
+        _, v, _, (x, y) = cv2.minMaxLoc(res)
+        x, y = x + _subpixel(res, x, y, 1), y + _subpixel(res, x, y, 0)
+        dx = (x - pad_x - INSET) / QUARTER * f
+        dy = (y - pad_y - INSET) / QUARTER * f
+        return float(v), lay, f, dx, dy
+
+    def _best_size(self, lay: Layout, frame: np.ndarray, f: float, steps=None):
+        """The set-up guess of icon size can be a few percent out, and small slots then miss
+        their frames. Find the rough size on softened pictures (a wide, forgiving peak), then
+        fit it exactly on sharp ones."""
+        steps = SIZE_STEPS if steps is None else steps
+        rough = max((self._score(lay, frame, f * k, soft=True) for k in steps), key=lambda s: s[0])
+        return self._fit(lay, frame, rough[2], FAST_FIT)
+
+    def _fit(self, lay: Layout, frame: np.ndarray, f: float, steps=FIT_STEPS):
+        return max((self._score(lay, frame, f * (1 + d)) for d in steps), key=lambda s: s[0])
+
+    def true_scale(self, scale: float):
+        """The icon size a sure match showed for this set-up scale, or None."""
+        k = self._fix.get(round(scale, 4))
+        return None if k is None else scale * k
+
+    def knows_size(self, scale: float) -> bool:
+        """Has a sure match at this set-up scale shown the tabs' true size?"""
+        return round(scale, 4) in self._fix
+
     def match(self, frame: np.ndarray, scale: float):
         """Which known tab is on screen? Returns (layout, factor, dx, dy, score) or None.
 
@@ -126,34 +190,53 @@ class LayoutBook:
         """
         if not self.layouts or frame is None or frame.size == 0:
             return None
-        scored = []
-        for lay in self.layouts:
-            f = scale / lay.ref_scale
-            small = _grey_quarter(cv2.resize(frame, None, fx=1 / f, fy=1 / f,
-                                             interpolation=cv2.INTER_AREA)) if abs(f - 1) > 0.02 \
-                else _grey_quarter(frame)
-            ref = lay.ref[INSET:-INSET, INSET:-INSET]
-            mask = lay.mask[INSET:-INSET, INSET:-INSET]
-            if ref.shape[0] > small.shape[0] or ref.shape[1] > small.shape[1]:
-                pad_y = max(0, ref.shape[0] - small.shape[0]) + 2
-                pad_x = max(0, ref.shape[1] - small.shape[1]) + 2
-                small = cv2.copyMakeBorder(small, pad_y, pad_y, pad_x, pad_x, cv2.BORDER_REPLICATE)
-            else:
-                pad_x = pad_y = 0
-            res = cv2.matchTemplate(small, ref, cv2.TM_CCOEFF_NORMED, mask=mask)
-            res = np.clip(np.nan_to_num(res, nan=0.0, posinf=0.0, neginf=0.0), -1.0, 1.0)
-            _, v, _, (x, y) = cv2.minMaxLoc(res)
-            x, y = x + _subpixel(res, x, y, 1), y + _subpixel(res, x, y, 0)
-            dx = (x - pad_x - INSET) / QUARTER * f
-            dy = (y - pad_y - INSET) / QUARTER * f
-            scored.append((float(v), lay, f, dx, dy))
-        scored.sort(key=lambda s: -s[0])
+        fix = self._fix.get(round(scale, 4), 1.0)
+        scored = sorted((self._score(lay, frame, scale / lay.ref_scale * fix)
+                         for lay in self.layouts), key=lambda s: -s[0])
+        if scored[0][0] < SURE and (not self.knows_size(scale) or scored[0][0] >= LOOKS_CLOSE):
+            # Not clearly one tab at this size: try nearby sizes for the likeliest few.
+            top = [self._best_size(s[1], frame, s[2]) for s in scored[:SIZE_TRIES]]
+            scored = sorted(top + scored[SIZE_TRIES:], key=lambda s: -s[0])
         best = scored[0]
         second = scored[1][0] if len(scored) > 1 else 0.0
         if best[0] < MIN_MATCH or best[0] - second < MIN_LEAD:
             return None
         v, lay, f, dx, dy = best
+        if v >= SURE:
+            self._fix[round(scale, 4)] = f * lay.ref_scale / scale   # remember the true size
+            self._fix.setdefault(round(f * lay.ref_scale, 4), 1.0)
         return lay, f, dx, dy, v
+
+    def measure(self, frame: np.ndarray, scale: float, lo: float = 0.75, hi: float = 1.33):
+        """Slow, wide search for the tab's true size when the set-up guess is well out.
+        Returns the corrected icon scale, or None if no tab is a sure match at any size."""
+        if not self.layouts or frame is None or frame.size == 0:
+            return None
+        ref_scale = self.layouts[0].ref_scale
+        rough = []
+        for k in np.geomspace(lo, hi, 27):          # about 2% apart
+            small = self._small(frame, scale / ref_scale * k, soft=True)
+            for lay in self.layouts:
+                f = scale / lay.ref_scale * k
+                rough.append(self._score(lay, frame, f, small if lay.ref_scale == ref_scale else None,
+                                         soft=True))
+        rough.sort(key=lambda s: -s[0])
+        seen, best = set(), None
+        for _, lay, f, _, _ in rough:               # fit the best size of the likeliest tabs
+            if lay.id in seen:
+                continue
+            seen.add(lay.id)
+            got = self._fit(lay, frame, f)
+            if best is None or got[0] > best[0]:
+                best = got
+            if len(seen) >= SIZE_TRIES:
+                break
+        if best is None or best[0] < SURE:
+            return None
+        true = best[2] * best[1].ref_scale
+        self._fix[round(scale, 4)] = true / scale
+        self._fix[round(true, 4)] = 1.0
+        return true
 
     def slot_boxes(self, frame: np.ndarray, found, with_index: bool = False) -> list:
         lay, f, dx, dy, _ = found
