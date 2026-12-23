@@ -27,6 +27,26 @@ class LayoutTests(unittest.TestCase):
                 self.assertIsNotNone(found, lay.id)
                 self.assertEqual(found[0].id, lay.id)
 
+    def test_tab_is_recognised_whatever_is_in_its_slots(self):
+        """Other players have different items and stack sizes, or empty slots: only the
+        background, frames and slot positions may decide which tab it is."""
+        rng = np.random.default_rng(3)
+        for lay in self.book.layouts:
+            big = cv2.resize(lay.ref, None, fx=4, fy=4, interpolation=cv2.INTER_CUBIC)
+            for fill in ("noise", "empty"):
+                frame = cv2.cvtColor(big, cv2.COLOR_GRAY2BGR)
+                for x, y, w, h in lay.slots:
+                    p = int(w * 0.15)
+                    inside = frame[y + p:y + h - p, x + p:x + w - p]
+                    inside[:] = rng.integers(0, 255, inside.shape, dtype=np.uint8) \
+                        if fill == "noise" else 22
+                for f in (1.0, 0.75):
+                    img = frame if f == 1 else cv2.resize(frame, None, fx=f, fy=f,
+                                                          interpolation=cv2.INTER_AREA)
+                    found = self.book.match(img, lay.ref_scale * f)
+                    self.assertIsNotNone(found, (lay.id, fill, f))
+                    self.assertEqual(found[0].id, lay.id, (fill, f))
+
     def test_unknown_tab_is_left_to_the_normal_scan(self):
         grid = np.full((848, 850, 3), 18, np.uint8)
         for x in range(0, 850, 70):

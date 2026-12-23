@@ -24,6 +24,7 @@ QUARTER = 0.25           # tabs are recognised on quarter-size grey pictures
 INSET = 10               # quarter pixels cut off each side of the reference, so it can shift
 MIN_MATCH = 0.55         # how alike the screen and a known tab must be
 MIN_LEAD = 0.05          # ...and how much better than the next-best tab
+SLOT_PAD = 0.12          # share of a slot's size kept round its edge when its inside is ignored
 NAVY_SHARE = 0.40        # share of a slot's rim showing the dark blue "filled slot" colour
 NAVY_SOME = 0.15         # ...a big picture may hide most of it (placeholders show about 0.11)
 BRIGHT = 140             # brightest bits of a real item (placeholders stay under about 70)
@@ -39,6 +40,7 @@ class Layout:
     categories: set
     items: dict            # slot index -> the item that belongs there (only where it matters)
     ref: np.ndarray        # quarter-size grey picture of the tab
+    mask: np.ndarray = None  # 255 where the picture is the same for everyone, 0 inside slots
 
 
 def navy_mask(img: np.ndarray) -> np.ndarray:
@@ -79,6 +81,19 @@ def _subpixel(res: np.ndarray, x: int, y: int, axis: int) -> float:
     return float(max(-0.5, min(0.5, 0.5 * (a - c) / d))) if d < 0 else 0.0
 
 
+def _shared_mask(lay: "Layout") -> np.ndarray:
+    """Recognise a tab by what every player sees: its background, frames and where the slots
+    are. The inside of each slot shows that player's own items and stack sizes, so it is left
+    out of the comparison."""
+    m = np.full(lay.ref.shape, 255, np.uint8)
+    for x, y, w, h in lay.slots:
+        px, py = w * SLOT_PAD, h * SLOT_PAD
+        x0, y0 = int((x + px) * QUARTER), int((y + py) * QUARTER)
+        x1, y1 = int(np.ceil((x + w - px) * QUARTER)), int(np.ceil((y + h - py) * QUARTER))
+        m[max(0, y0):y1, max(0, x0):x1] = 0
+    return m
+
+
 def _grey_quarter(img: np.ndarray) -> np.ndarray:
     g = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
     return cv2.resize(g, None, fx=QUARTER, fy=QUARTER, interpolation=cv2.INTER_AREA)
@@ -101,6 +116,7 @@ class LayoutBook:
                 size=tuple(d["size"]), slots=[tuple(s[:4]) for s in d["slots"]],
                 categories=set(d.get("categories", [])), ref=ref,
                 items={i: s[4] for i, s in enumerate(d["slots"]) if len(s) > 4}))
+            self.layouts[-1].mask = _shared_mask(self.layouts[-1])
 
     # -------------------------------------------------------------------- matching
     def match(self, frame: np.ndarray, scale: float):
@@ -117,13 +133,15 @@ class LayoutBook:
                                              interpolation=cv2.INTER_AREA)) if abs(f - 1) > 0.02 \
                 else _grey_quarter(frame)
             ref = lay.ref[INSET:-INSET, INSET:-INSET]
+            mask = lay.mask[INSET:-INSET, INSET:-INSET]
             if ref.shape[0] > small.shape[0] or ref.shape[1] > small.shape[1]:
                 pad_y = max(0, ref.shape[0] - small.shape[0]) + 2
                 pad_x = max(0, ref.shape[1] - small.shape[1]) + 2
                 small = cv2.copyMakeBorder(small, pad_y, pad_y, pad_x, pad_x, cv2.BORDER_REPLICATE)
             else:
                 pad_x = pad_y = 0
-            res = np.nan_to_num(cv2.matchTemplate(small, ref, cv2.TM_CCOEFF_NORMED))
+            res = cv2.matchTemplate(small, ref, cv2.TM_CCOEFF_NORMED, mask=mask)
+            res = np.clip(np.nan_to_num(res, nan=0.0, posinf=0.0, neginf=0.0), -1.0, 1.0)
             _, v, _, (x, y) = cv2.minMaxLoc(res)
             x, y = x + _subpixel(res, x, y, 1), y + _subpixel(res, x, y, 0)
             dx = (x - pad_x - INSET) / QUARTER * f
