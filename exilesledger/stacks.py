@@ -20,16 +20,22 @@ _DIGITS = None
 MAX_DIFF = 0.16
 OUTLINE_MAX = 75     # digits have a dark outline (real ones measure at most 45)
 REF_SLOT = 70        # slot height (pixels) the digit pictures were taken at
+MARGIN = 0.04        # the best digit must beat the second best by this much
+MAX_ASPECT = 0.8    # no digit is wider than this share of its height
+AFTER_MAX = 0.25    # white bits after a number, as a share of a digit, that mean one is missing
 
 # Settings per slot size, relative to REF_SLOT: below 0.7 (e.g. 1280x720), up to 1.1
 # (1920x1080 and 2560x1440 with a smaller UI), and larger (4K).
 SIZE_BANDS = {
     "small": dict(spread=60, min_top=110, floor=90, rel=0.55, outline=115, ringpct=50,
-                  maxdiff=0.28, enlarge=True, soft=False, near_lo=0.6, hfrac=0.65, one=0.45),
+                  maxdiff=0.28, enlarge=True, soft=False, near_lo=0.6, hfrac=0.65, one=0.45,
+                  margin=MARGIN, after_max=AFTER_MAX, strict=True),
     "mid": dict(spread=80, min_top=140, floor=90, rel=0.65, outline=115, ringpct=50,
-                maxdiff=0.26, enlarge=False, soft=True, near_lo=0.6, hfrac=0.72, one=0.45),
+                maxdiff=0.26, enlarge=False, soft=True, near_lo=0.6, hfrac=0.72, one=0.45,
+                margin=MARGIN, after_max=99.0, strict=False),
     "large": dict(spread=80, min_top=120, floor=110, rel=0.65, outline=115, ringpct=25,
-                  maxdiff=0.26, enlarge=False, soft=False, near_lo=0.6, hfrac=0.72, one=0.45),
+                  maxdiff=0.26, enlarge=False, soft=False, near_lo=0.6, hfrac=0.72, one=0.45,
+                margin=MARGIN, after_max=99.0, strict=False),
 }
 _SOFT = None
 
@@ -137,9 +143,29 @@ def _glyphs_any_size(slot: np.ndarray, P: dict, size: float):
     for i in range(1, n):
         x, y, ww, hh, a = st[i]
         if last[0] + last[2] - 1 <= x <= last[0] + last[2] + 0.08 * w \
-                and P["near_lo"] * rh <= hh <= 1.25 * rh and abs((y + hh) - ry1) <= max(2, 0.2 * rh) \
+                and P["near_lo"] * rh <= hh <= 1.25 * rh \
+                and (abs((y + hh) - ry1) <= max(2, 0.2 * rh)
+                     or (P["strict"] and (abs((y + hh) - ry1) <= max(2, 0.3 * rh)
+                                          or abs(y - ry0) <= max(2, 0.2 * rh)))) \
                 and y < ry1 and y + hh > ry0 and not any(x == q[0] and y == q[1] for q in run):
             return None          # something digit-like right after the number: one may be missing
+    # Pieces of white text inside the number's line, just right of it: a digit broke up
+    # (small screens) and was missed, so the number would read short.
+    x0, x1 = last[0] + last[2], last[0] + last[2] + rh
+    bits = sum(int(st[i][4]) for i in range(1, n)
+               if x0 <= st[i][0] <= x1 and st[i][1] >= ry0 - 2 and st[i][1] + st[i][3] <= ry1 + 2
+               and not any(st[i][0] == q[0] and st[i][1] == q[1] for q in run))
+    if bits >= P["after_max"] * float(np.mean([q[4].sum() for q in run])):
+        return None
+    # White starting right where a next digit would, level with the digits' tops: a digit
+    # stuck to the item picture behind it. The number may go on, so don't read it short.
+    for i in range(1, n if P["strict"] else 1):
+        x, y, ww, hh, a = st[i]
+        if last[0] + last[2] - 1 <= x <= last[0] + last[2] + 0.06 * w and abs(y - ry0) <= 0.3 * rh \
+                and hh >= 0.6 * rh and not any(x == q[0] and y == q[1] for q in run):
+            return None
+    if any(q[2] > MAX_ASPECT * q[3] for q in run):
+        return None              # wider than any digit: not a number
     return [(cv2.resize(q[4].astype(np.float32), (10, 14), interpolation=cv2.INTER_AREA),
              q[2] / q[3]) for q in run]
 
@@ -163,9 +189,10 @@ def _read_any_size(slot_bgr: np.ndarray, size: float) -> int | None:
             diffs = np.where(np.arange(10) == 1, diffs, 9.0)
         elif aspect > P["one"] + 0.1:           # wide: never a 1
             diffs[1] = 9.0
-        k = int(np.argmin(diffs))
-        if diffs[k] > P["maxdiff"]:
-            return None                          # unclear digit: don't guess a shorter number
+        order = np.argsort(diffs)
+        k = int(order[0])
+        if diffs[k] > P["maxdiff"] or diffs[order[1]] - diffs[k] < P["margin"]:
+            return None                          # unclear digit: don't guess
         text += str(k)
     if not text or len(text) > 6:
         return None
