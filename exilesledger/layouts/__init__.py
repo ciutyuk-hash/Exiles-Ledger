@@ -280,7 +280,7 @@ class LayoutBook:
             found = self.match(frame, scale)
         if found is None:
             return None
-        lay = found[0]
+        lay, f = found[0], found[1]     # f: how big the tab is drawn vs. its screenshot
         # Every priced item, including ones whose picture is too thin to search for on its own
         # (Arcanist's Etcher): the slot still says which item it is.
         by_name = {name: price for name, (price, _) in getattr(scanner, "_icons", {}).items()}
@@ -301,6 +301,6 @@ class LayoutBook:
             meant = by_name.get(lay.items.get(i, ""))
             if meant is not None and (meant.icon == price.icon or meant.category == price.category):
                 price = meant
-            count = read_count(frame[y:y + h, x:x + w]) or 1
+            count = read_count(frame[y:y + h, x:x + w], f) or 1
             out.append(Detection(x=x, y=y, w=w, h=h, price=price, score=score, count=count))
         return out

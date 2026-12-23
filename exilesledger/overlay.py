@@ -31,7 +31,8 @@ log = logging.getLogger("exilesledger.overlay")
 
 KEY = "#010203"          # colour that becomes see-through
 HOTKEY = "F7"
-MEASURE_EVERY = 15.0     # seconds between slow tab-size measurements while it is unknown
+MEASURE_EVERY = 15.0
+STACK_REF_SCALE = 0.6496  # icon size of the screenshots the stack digits were taken from     # seconds between slow tab-size measurements while it is unknown
 _MSS = getattr(mss, "MSS", None) or mss.mss
 TAG_FONT = ("Segoe UI", 8, "bold")
 PANEL_FONT = ("Segoe UI", 9)
@@ -645,7 +646,8 @@ class OverlayController:
         ox, oy = offset
         for d in dets:
             try:
-                d.count = read_count(slot_around(img, d.x - ox, d.y - oy, d.w, d.h)) or 1
+                d.count = read_count(slot_around(img, d.x - ox, d.y - oy, d.w, d.h),
+                                     self.scale / STACK_REF_SCALE) or 1
             except Exception:  # noqa: BLE001
                 d.count = 1
         return dets

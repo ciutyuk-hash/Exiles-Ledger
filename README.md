@@ -120,6 +120,10 @@ The app needs to know where your stash is on the screen and how big the icons ar
 Check it worked with **Show sample tags** (fake tags appear over your stash for 6 seconds)
 or **Test scan…** (shows exactly what the app saw and recognised).
 
+Works at any resolution, from 1280x720 to 4K. The app measures your stash tab's exact size
+itself the first time it sees a special tab. Stack numbers read best at 1920x1080 and up; at
+smaller sizes a count it can't read clearly is left at 1 rather than guessed.
+
 Redo the set up if you change your resolution, UI scale or move to another monitor.
 
 ## Use
